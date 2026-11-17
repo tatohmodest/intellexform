@@ -1,7 +1,5 @@
-'use client';
-
 import Link from 'next/link';
-import { ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowRight, BookOpen, ShieldCheck, Video } from 'lucide-react';
 import { Course } from '@/lib/types';
 import { formatXAF } from '@/lib/format';
 import ShareCourseButton from '@/components/ShareCourseButton';
@@ -9,9 +7,11 @@ import ShareCourseButton from '@/components/ShareCourseButton';
 export default function PurchasePanel({
   course,
   shareUrl,
+  isStudent,
 }: {
   course: Course;
   shareUrl: string;
+  isStudent: boolean;
 }) {
   const discount =
     course.originalPrice > course.currentPrice && course.originalPrice > 0
@@ -36,15 +36,34 @@ export default function PurchasePanel({
         </div>
       )}
 
-      <Link
-        href={`/contact?type=learner&course=${encodeURIComponent(course.name)}`}
-        className="btn btn-primary w-full inline-flex items-center justify-center gap-2"
-      >
-        <UserPlus size={18} /> Register for this programme
-      </Link>
-      <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--ink-soft)' }}>
-        Taught in live classes - no recorded videos. Register and our team will confirm your cohort.
-      </p>
+      {isStudent ? (
+        <div className="mt-4 flex flex-col gap-2.5">
+          <Link
+            href="/dashboard/courses"
+            className="btn btn-primary w-full inline-flex items-center justify-center gap-2"
+          >
+            <BookOpen size={18} /> Go to my courses
+          </Link>
+          <Link
+            href="/dashboard/classroom"
+            className="btn btn-ghost w-full inline-flex items-center justify-center gap-2"
+          >
+            <Video size={18} /> Go to my classroom
+          </Link>
+        </div>
+      ) : (
+        <>
+          <Link
+            href={`/contact?type=learner&course=${encodeURIComponent(course.name)}`}
+            className="btn btn-primary mt-4 w-full inline-flex items-center justify-center gap-2"
+          >
+            Start my enrolment <ArrowRight size={18} />
+          </Link>
+          <p className="mt-3 text-xs leading-relaxed" style={{ color: 'var(--ink-soft)' }}>
+            Send your enrolment request and our team will confirm your cohort.
+          </p>
+        </>
+      )}
 
       <ShareCourseButton
         url={shareUrl}

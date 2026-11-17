@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Star, Check, Clock, Globe, BadgeCheck, ArrowLeft } from 'lucide-react';
 import { getCourseBySlug } from '@/lib/repo';
-import { formatXAF } from '@/lib/format';
+import { getSessionUser } from '@/lib/auth/getUser';
+import { getStudentMembership } from '@/lib/learn/studentAccess';
 import { absoluteUrl, buildShareMetadata } from '@/lib/seo/share';
 import { breadcrumbJsonLd, courseJsonLd } from '@/lib/seo/schema';
 import { geoImageAlt } from '@/lib/seo/keywords';
@@ -41,6 +42,8 @@ export default async function CourseDetailPage({ params }: { params: { slug: str
   const course = await getCourseBySlug(params.slug);
   if (!course) notFound();
 
+  const session = getSessionUser();
+  const isStudent = session ? (await getStudentMembership(session.uid)).isStudent : false;
   const shareUrl = absoluteUrl(`/courses/${course.slug}`);
   const shareText =
     course.shortDescription ||
@@ -169,11 +172,12 @@ export default async function CourseDetailPage({ params }: { params: { slug: str
             </div>
           </div>
 
-          {/* Sticky purchase */}
+          {/* Programme information and actions */}
           <div className="lg:sticky lg:top-24 lg:self-start">
             <PurchasePanel
               course={course}
               shareUrl={shareUrl}
+              isStudent={isStudent}
             />
           </div>
         </div>

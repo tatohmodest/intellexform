@@ -263,15 +263,15 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
           : enteringOtp
             ? `We sent a 6-digit code to ${email || 'you'}. You have 4 tries. After 4 misses, wait one minute.`
             : isSignup
-              ? 'Email and password — we will send a link so you can verify, then come back and sign in.'
-              : 'Email or matricule, plus the password for this same account. We then email a sign-in code. If you used Looping Binary before, set a password with Forgot password first.'
+              ? 'Email and password — we will send a link so you can verify your email. You are signed in right away.'
+              : 'Email or matricule, plus the password for this same account. If you used Looping Binary before, set a password with Forgot password first.'
       }
       footer={
         <p
           className="mt-10 text-center text-[12px] leading-relaxed"
           style={{ color: 'var(--ink-soft)' }}
         >
-          By continuing you agree to the Intellex terms. Sign-in codes expire in 10 minutes.
+          By continuing you agree to the Intellex terms.
         </p>
       }
     >
