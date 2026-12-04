@@ -116,6 +116,14 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
         }
         return;
       }
+      if (isSignup && data.otpRequired) {
+        // No account yet: it is created once the emailed code is confirmed.
+        if (data.email) setEmail(data.email);
+        setOtp('');
+        setStep('otp');
+        setInfo('We emailed you a 6-digit code. Enter it to verify your email and create your account.');
+        return;
+      }
       if (data.next || data.sessionCreated || data.otpRequired === false) {
         const target = data.next || defaultNext;
         window.location.assign(
@@ -146,7 +154,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
     setInfo(null);
     setBusy(true);
     try {
-      const res = await fetch('/api/auth/verify-otp', {
+      const res = await fetch(isSignup ? '/api/auth/signup/verify' : '/api/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code: otp, next, campus: campus || undefined }),
@@ -206,7 +214,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
     setInfo(null);
     setResendBusy(true);
     try {
-      const res = await fetch('/api/auth/resend-otp', {
+      const res = await fetch(isSignup ? '/api/auth/signup/resend' : '/api/auth/resend-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
@@ -252,7 +260,9 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
         checkingEmail
           ? 'Verify your email'
           : enteringOtp
-            ? 'Check your inbox'
+            ? isSignup
+              ? 'Verify your email'
+              : 'Check your inbox'
             : isSignup
               ? 'Start learning in minutes'
               : 'Sign in to keep learning'
@@ -263,7 +273,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
           : enteringOtp
             ? `We sent a 6-digit code to ${email || 'you'}. You have 4 tries. After 4 misses, wait one minute.`
             : isSignup
-              ? 'Email and password — we will send a link so you can verify your email. You are signed in right away.'
+              ? 'Enter your details. We email you a 6-digit code to verify your address before your account is created.'
               : 'Email or matricule, plus the password for this same account. If you used Looping Binary before, set a password with Forgot password first.'
       }
       footer={
@@ -352,7 +362,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
           ) : null}
           <AuthSubmit
             busy={busy || otpLocked}
-            label="Confirm code"
+            label={isSignup ? 'Verify and create account' : 'Confirm code'}
             busyLabel={otpLocked ? `Wait ${lockSec}s` : 'Checking…'}
           />
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[13px]">
@@ -434,7 +444,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
 
           <AuthSubmit
             busy={busy}
-            label={isSignup ? 'Create account' : 'Sign in'}
+            label={isSignup ? 'Continue' : 'Sign in'}
             busyLabel={isSignup ? 'Sending link…' : 'Sending code…'}
           />
         </form>

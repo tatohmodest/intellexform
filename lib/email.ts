@@ -290,6 +290,38 @@ export async function sendLearnerLoginOtpEmail(opts: {
   });
 }
 
+export async function sendLearnerSignupOtpEmail(opts: {
+  to: string;
+  code: string;
+}): Promise<void> {
+  await sendMail({
+    from: mailFromHeader('InTelleX'),
+    to: opts.to,
+    subject: `${opts.code} is your InTelleX verification code`,
+    text: [
+      'Welcome to InTelleX. Your email verification code is:',
+      '',
+      opts.code,
+      '',
+      'Enter it on the sign-up screen to create your account. It expires in 10 minutes.',
+      'If you did not try to create an InTelleX account, ignore this email.',
+      '',
+      '- InTelleX',
+    ].join('\n'),
+    html: `
+      <div style="font-family:Helvetica,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0c1116">
+        <p style="font-size:14px;color:#00b369;font-weight:700;margin:0 0 16px">InTelleX</p>
+        <h1 style="font-size:22px;margin:0 0 12px">Verify your email</h1>
+        <p style="font-size:14px;line-height:1.5;color:#4b5563">Enter this code on the sign-up screen to create your account.</p>
+        <p style="font-size:32px;letter-spacing:0.2em;font-weight:700;margin:24px 0">${opts.code}</p>
+        <p style="font-size:14px;line-height:1.5;color:#4b5563">
+          Expires in <strong>10 minutes</strong>. If you did not try to create an InTelleX account, ignore this email.
+        </p>
+      </div>
+    `,
+  });
+}
+
 export async function sendLearnerPasswordResetEmail(opts: {
   to: string;
   resetUrl: string;

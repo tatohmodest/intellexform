@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 /**
  * POST /api/auth/signup
  * Body: { name, email, password, next?, campus? }
- * Creates the learner account, sets the session cookie, and sends a best-effort verification email.
+ * Emails a 6-digit verification code. The account is created only when the code is
+ * confirmed at /api/auth/signup/verify. (Existing accounts with the right password sign in.)
  */
 export async function POST(req: NextRequest) {
   let body: { name?: string; email?: string; password?: string; next?: string; campus?: string };
@@ -32,6 +33,10 @@ export async function POST(req: NextRequest) {
         { error: result.error, needsPassword: result.needsPassword === true },
         { status: result.status },
       );
+    }
+
+    if ('otpRequired' in result) {
+      return NextResponse.json({ ok: true, otpRequired: true, email: result.email, expiresInSec: result.expiresInSec });
     }
 
     const nextPath = await resolveAuthNext({

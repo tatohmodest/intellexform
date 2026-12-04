@@ -1,6 +1,6 @@
 /**
  * Email + password auth.
- * Signup emails a verification link. Sign-in is password then a 6-digit email OTP.
+ * Signup emails a 6-digit code; the account is created only once it is confirmed. Sign-in is password then a 6-digit email OTP.
  * Forgot-password emails a one-time reset link.
  *
  * Mongo is the source of truth for credentials. Prisma/Postgres is synced
@@ -21,6 +21,7 @@ import {
 import {
   isSmtpConfigured,
   sendLearnerLoginOtpEmail,
+  sendLearnerSignupOtpEmail,
   sendLearnerPasswordResetEmail,
   sendLearnerVerifyEmail,
 } from '@/lib/email';
@@ -69,9 +70,24 @@ type PendingSignup = {
   passwordHash: string;
   tokenHash?: string;
   tokenSentAt?: Date;
+  /** Signup email OTP: the account is only created once this code is confirmed. */
+  otpHash?: string;
+  otpAttempts?: number;
+  otpLockedUntil?: Date | null;
+  otpSentAt?: Date;
+  otpExpiresAt?: Date;
   createdAt: Date;
   expiresAt: Date;
 };
+
+/** Signup: a 6-digit code emailed before any account exists. */
+export const SIGNUP_OTP = {
+  ttlMs: 10 * 60 * 1000,
+  resendMs: 60 * 1000,
+  lockMs: 60 * 1000,
+  maxAttempts: 4,
+  pendingTtlMs: 60 * 60 * 1000,
+} as const;
 
 type AuthLinkDoc = {
   tokenHash: string;
@@ -499,24 +515,6 @@ async function loadAccount(rawEmail: string): Promise<{
   }
   if (existing?.passwordHash) return { account: existing, timedOut: false };
 
-  // Pending signups whose verification email never arrived can still sign in - but only
-  // when no other account owns this email, and the email stays unverified.
-  const pending = await pendingCol();
-  const pendingRow = (await pending.findOne({ email })) as PendingSignup | null;
-  if (pendingRow?.passwordHash && !existing && !(await findLearnerByEmail(email))) {
-    const now = new Date();
-    const account: CredentialAccount = {
-      email,
-      passwordHash: pendingRow.passwordHash,
-      userId: newLocalUserId(),
-      name: pendingRow.name || email.split('@')[0],
-      emailVerified: null,
-      createdAt: pendingRow.createdAt || now,
-      updatedAt: now,
-    };
-    return { account, timedOut: false };
-  }
-
   // Check legacy passwordHash on learners collection if present.
   try {
     const db = await getDb();
@@ -795,6 +793,7 @@ export async function startSignup(opts: {
       nextPath: string;
       user: Omit<SessionUser, 'iat'>;
     }
+  | { ok: true; otpRequired: true; email: string; expiresInSec: number }
   | AuthError
 > {
   const email = normalizeEmail(opts.email);
@@ -823,40 +822,158 @@ export async function startSignup(opts: {
     return { error: OAUTH_SET_PASSWORD, status: 409, needsPassword: true };
   }
 
+  // No account yet: keep the details as a pending signup and email a code.
   const passwordHash = await hashPassword(password);
   const now = new Date();
-  const activated = await activateVerifiedAccount({
-    email,
-    name,
-    passwordHash,
-    verified: false,
-  });
+  const pending = await pendingCol();
+  await pending.updateOne(
+    { email },
+    {
+      $set: {
+        email,
+        name,
+        passwordHash,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + SIGNUP_OTP.pendingTtlMs),
+      },
+    },
+    { upsert: true },
+  );
+  // Submitting the form again within a minute reuses the code already sent.
+  return issueSignupOtp(email, true);
+}
 
-  // Best-effort verification email if SMTP is configured; never block signup.
-  if (isSmtpConfigured() && opts.origin) {
-    void issueAuthLink({
-      email,
-      purpose: 'verify',
-      ttlMs: AUTH_LINK.verifyTtlMs,
-    })
-      .then((issued) => {
-        if ('token' in issued) {
-          const verifyUrl = `${opts.origin.replace(/\/$/, '')}/verify-email?token=${issued.token}`;
-          return sendLearnerVerifyEmail({ to: email, verifyUrl });
-        }
-        return undefined;
-      })
-      .catch(() => {});
+async function issueSignupOtp(
+  email: string,
+  reuseRecent = false,
+): Promise<{ ok: true; otpRequired: true; email: string; expiresInSec: number } | AuthError> {
+  const pending = await pendingCol();
+  const row = (await pending.findOne({ email })) as PendingSignup | null;
+  if (!row?.passwordHash) return { error: 'Start signup again.', status: 400 };
+  const now = Date.now();
+
+  if (row.otpLockedUntil && new Date(row.otpLockedUntil).getTime() > now) {
+    const retryAfterSec = Math.max(1, Math.ceil((new Date(row.otpLockedUntil).getTime() - now) / 1000));
+    return { error: `Too many incorrect codes. Wait ${retryAfterSec} seconds, then try again.`, status: 429, retryAfterSec };
+  }
+  if (row.otpSentAt && now - new Date(row.otpSentAt).getTime() < SIGNUP_OTP.resendMs) {
+    if (reuseRecent && row.otpHash && row.otpExpiresAt && new Date(row.otpExpiresAt).getTime() > now) {
+      return { ok: true, otpRequired: true, email, expiresInSec: Math.ceil((new Date(row.otpExpiresAt).getTime() - now) / 1000) };
+    }
+    const retryAfterSec = Math.max(1, Math.ceil((SIGNUP_OTP.resendMs - (now - new Date(row.otpSentAt).getTime())) / 1000));
+    return { error: `Please wait ${retryAfterSec} seconds before requesting another code.`, status: 429, retryAfterSec };
   }
 
+  const code = generateOtpCode();
+  const sentAt = new Date();
+  await pending.updateOne(
+    { email },
+    {
+      $set: {
+        otpHash: await hashOtp(code),
+        otpAttempts: 0,
+        otpLockedUntil: null,
+        otpSentAt: sentAt,
+        otpExpiresAt: new Date(sentAt.getTime() + SIGNUP_OTP.ttlMs),
+        expiresAt: new Date(sentAt.getTime() + SIGNUP_OTP.pendingTtlMs),
+      },
+    },
+  );
+
+  try {
+    await sendLearnerSignupOtpEmail({ to: email, code });
+  } catch (err) {
+    if (!isSmtpConfigured() && process.env.NODE_ENV !== 'production') {
+      console.info(`[dev] signup OTP for ${email}: ${code}`);
+    } else {
+      console.error('signup OTP email failed:', err);
+      await pending.updateOne({ email }, { $unset: { otpHash: '', otpSentAt: '', otpExpiresAt: '' } }).catch(() => {});
+      return { error: smtpErrorMessage(err), status: 503 };
+    }
+  }
+  return { ok: true, otpRequired: true, email, expiresInSec: Math.floor(SIGNUP_OTP.ttlMs / 1000) };
+}
+
+export async function resendSignupOtp(opts: {
+  email: string;
+}): Promise<{ ok: true; otpRequired: true; email: string; expiresInSec: number } | AuthError> {
+  const email = normalizeEmail(opts.email);
+  if (!email.includes('@')) return { error: 'Enter a valid email.', status: 400 };
+  const pending = await pendingCol();
+  const row = (await pending.findOne({ email })) as PendingSignup | null;
+  if (!row?.passwordHash || new Date(row.expiresAt).getTime() < Date.now()) {
+    return { error: 'That signup expired. Go back and enter your details again.', status: 400 };
+  }
+  return issueSignupOtp(email);
+}
+
+/** Confirms the signup code, then creates the account and signs the learner in. */
+export async function finishSignupWithOtp(opts: {
+  email: string;
+  code: string;
+}): Promise<
+  | { ok: true; email: string; session: string; nextPath: string; user: Omit<SessionUser, 'iat'> }
+  | AuthError
+> {
+  const email = normalizeEmail(opts.email);
+  const code = String(opts.code || '').replace(/\s+/g, '');
+  if (!email.includes('@')) return { error: 'Enter your email.', status: 400 };
+  if (!/^\d{6}$/.test(code)) return { error: 'Enter the 6-digit code from your email.', status: 400 };
+
+  const pending = await pendingCol();
+  const row = (await pending.findOne({ email })) as PendingSignup | null;
+  if (!row?.passwordHash || !row.otpHash) {
+    return { error: 'No code pending. Go back and enter your details again.', status: 400 };
+  }
+  const now = Date.now();
+  if (row.otpLockedUntil && new Date(row.otpLockedUntil).getTime() > now) {
+    const retryAfterSec = Math.max(1, Math.ceil((new Date(row.otpLockedUntil).getTime() - now) / 1000));
+    return { error: `Too many incorrect codes. Wait ${retryAfterSec} seconds, then try again.`, status: 429, remainingAttempts: 0, retryAfterSec };
+  }
+  if (!row.otpExpiresAt || new Date(row.otpExpiresAt).getTime() < now) {
+    return { error: 'That code expired. Tap Resend code to get a new one.', status: 400 };
+  }
+  let attempts = row.otpAttempts || 0;
+  if (row.otpLockedUntil) attempts = 0; // lock has passed
+
+  if (!(await verifyOtpCode(code, row.otpHash))) {
+    attempts += 1;
+    if (attempts >= SIGNUP_OTP.maxAttempts) {
+      await pending.updateOne({ email }, { $set: { otpAttempts: attempts, otpLockedUntil: new Date(now + SIGNUP_OTP.lockMs) } });
+      return {
+        error: 'Too many incorrect codes. Wait 60 seconds, then try again.',
+        status: 429,
+        remainingAttempts: 0,
+        retryAfterSec: Math.floor(SIGNUP_OTP.lockMs / 1000),
+      };
+    }
+    await pending.updateOne({ email }, { $set: { otpAttempts: attempts, otpLockedUntil: null } });
+    const left = SIGNUP_OTP.maxAttempts - attempts;
+    return { error: `Incorrect code. ${left} ${left === 1 ? 'try' : 'tries'} left.`, status: 401, remainingAttempts: left };
+  }
+
+  // Someone may have finished another signup for this email meanwhile.
+  const { account: existing } = await loadAccount(email);
+  if (existing?.passwordHash) {
+    await pending.deleteOne({ email }).catch(() => {});
+    return { error: 'An account with this email already exists. Sign in instead.', status: 409 };
+  }
+
+  const activated = await activateVerifiedAccount({
+    email,
+    name: row.name,
+    passwordHash: row.passwordHash,
+    verified: true,
+  });
+  const created = new Date();
   return buildSessionForAccount(email, {
     email,
-    passwordHash,
+    passwordHash: row.passwordHash,
     userId: activated.userId,
-    name,
-    emailVerified: null,
-    createdAt: now,
-    updatedAt: now,
+    name: row.name,
+    emailVerified: created,
+    createdAt: created,
+    updatedAt: created,
   });
 }
 
