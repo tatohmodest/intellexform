@@ -74,10 +74,9 @@ export const FR_SITE: Record<string, string> = {
   "I can't pay everything at once. What are my options?": 'Je ne peux pas tout payer d’un coup. Quelles sont mes options ?',
   Pricing: 'Tarifs',
   'From first message to finished project.': 'Du premier message au projet terminé.',
-  'You always know what you are investing in and what happens next. Pay in full or spread it monthly with MTN MoMo, Orange Money or card.':
-    'Vous savez toujours dans quoi vous investissez et ce qui suit. Payez en une fois ou étalez mensuellement via MTN MoMo, Orange Money ou carte.',
+  'You always know what you are investing in and what happens next. Pay in full or spread it monthly with MTN MoMo or Orange Money.':
+    'Vous savez toujours dans quoi vous investissez et ce qui suit. Payez en une fois ou étalez mensuellement via MTN MoMo ou Orange Money.',
   'A path of completed steps leading to a certificate': 'Un parcours d’étapes validées menant à un certificat',
-  'MTN MoMo · Orange Money · Card': 'MTN MoMo · Orange Money · Carte',
   'Also at InTelleX': 'Aussi chez InTelleX',
   'Resources for every learner.': 'Des ressources pour chaque apprenant.',
   'Alongside your programme or on their own. Library membership from 1,999 XAF/month.':
@@ -131,7 +130,7 @@ export const FR_SITE: Record<string, string> = {
     'Une compétence qui rapporte : un emploi, du freelance ou votre propre produit',
   'Registration fee': 'Frais d’inscription',
   Payment: 'Paiement',
-  'MoMo · Orange Money · Card': 'MoMo · Orange Money · Carte',
+  'MTN MoMo · Orange Money': 'MTN MoMo · Orange Money',
   'Ask a question': 'Poser une question',
   'We confirm your cohort start date and schedule on WhatsApp before you pay.':
     'Nous confirmons la date de démarrage et le planning de votre promotion sur WhatsApp avant tout paiement.',
@@ -177,8 +176,8 @@ export const FR_SITE: Record<string, string> = {
   'Send your enrolment request. We confirm your cohort start date on WhatsApp.':
     'Envoyez votre demande d’inscription. Nous confirmons la date de démarrage de votre promotion sur WhatsApp.',
   'Invest in yourself': 'Investissez en vous',
-  'Pay in full or spread it monthly with MTN MoMo, Orange Money or card. Registration fee applies.':
-    'Payez en une fois ou étalez mensuellement via MTN MoMo, Orange Money ou carte. Frais d’inscription en sus.',
+  'Pay in full or spread it monthly with MTN MoMo or Orange Money. Registration fee applies.':
+    'Payez en une fois ou étalez mensuellement via MTN MoMo ou Orange Money. Frais d’inscription en sus.',
   'Learn live': 'Apprenez en direct',
   'Join classes, get mentorship and work through projects in your dashboard.':
     'Suivez les cours, bénéficiez du mentorat et avancez sur vos projets depuis votre tableau de bord.',
@@ -189,8 +188,8 @@ export const FR_SITE: Record<string, string> = {
   'Cohorts open regularly. When you enrol, we confirm the next start date and class schedule with you before you pay.':
     'Les promotions ouvrent régulièrement. À l’inscription, nous confirmons avec vous la prochaine date de démarrage et le planning avant tout paiement.',
   'Can I pay monthly?': 'Puis-je payer mensuellement ?',
-  'Yes. Programmes with a monthly price can be paid month by month instead of in full. Mobile money (MTN MoMo, Orange Money) and card are accepted.':
-    'Oui. Les programmes avec un tarif mensuel peuvent être réglés mois par mois plutôt qu’en une fois. Mobile money (MTN MoMo, Orange Money) et carte acceptés.',
+  'Yes. Programmes with a monthly price can be paid month by month instead of in full. We accept MTN MoMo and Orange Money. Nothing is charged automatically: you pay each month when you choose to.':
+    'Oui. Les programmes avec un tarif mensuel peuvent être réglés mois par mois plutôt qu’en une fois. Nous acceptons MTN MoMo et Orange Money. Rien n’est prélevé automatiquement : vous payez chaque mois quand vous le décidez.',
   'What if I miss a live class?': 'Et si je manque un cours en direct ?',
   'Session materials are shared in your dashboard, and you can raise questions with your instructor at the next session or in messages.':
     'Les supports de séance sont partagés dans votre tableau de bord, et vous pouvez poser vos questions au formateur à la séance suivante ou par message.',

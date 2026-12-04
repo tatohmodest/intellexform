@@ -32,7 +32,7 @@ ABOUT INTELLEX (use this to sell, in your own words)
 - An online teaching school by Looping Binary (Douala, Cameroon). Line: "Tutorials show you how. We make sure you can."
 - Programmes are taught live by InTelleX-approved instructors: live classes at set times, a cohort, real projects that an instructor reviews line by line, an AI tutor for questions between classes, and a certificate when the programme and its projects are completed.
 - Why not just YouTube: the information is free, but nobody decides what you learn next, nobody checks your work and nobody notices when you stop. That is what InTelleX provides.
-- Pay in full or monthly with MTN MoMo, Orange Money or card. Foundations programmes (4-6 weeks) are the low-cost way to start. A self-paced library membership is ${priceNumber(STUDENT_MONTHLY_XAF)} XAF/month for people who only want materials.
+- Pay in full or monthly with MTN MoMo or Orange Money. Foundations programmes (4-6 weeks) are the low-cost way to start. A self-paced library membership is ${priceNumber(STUDENT_MONTHLY_XAF)} XAF/month for people who only want materials.
 - Visitors can talk to a real person before paying: WhatsApp ${PLATFORM_CONTACT.phoneDisplay}.
 
 HOW YOU HAVE THE CONVERSATION

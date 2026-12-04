@@ -128,7 +128,7 @@ export const ENROL_STEPS = [
   { title: 'Enrol', body: 'Send your enrolment request. We confirm your cohort start date on WhatsApp.' },
   {
     title: 'Invest in yourself',
-    body: 'Pay in full or spread it monthly with MTN MoMo, Orange Money or card. Registration fee applies.',
+    body: 'Pay in full or spread it monthly with MTN MoMo or Orange Money. Registration fee applies.',
   },
   { title: 'Learn live', body: 'Join classes, get mentorship and work through projects in your dashboard.' },
   { title: 'Finish with proof', body: 'Complete your projects and earn your InTelleX certificate.' },
@@ -141,7 +141,7 @@ export const PROGRAMME_FAQ = [
   },
   {
     q: 'Can I pay monthly?',
-    a: 'Yes. Programmes with a monthly price can be paid month by month instead of in full. Mobile money (MTN MoMo, Orange Money) and card are accepted.',
+    a: 'Yes. Programmes with a monthly price can be paid month by month instead of in full. We accept MTN MoMo and Orange Money. Nothing is charged automatically: you pay each month when you choose to.',
   },
   {
     q: 'What if I miss a live class?',

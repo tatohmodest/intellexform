@@ -300,7 +300,7 @@ export default function ProgrammePage({ params }: { params: { id: string } }) {
                   </li>
                   <li className="flex justify-between gap-4">
                     <span>Payment</span>
-                    <span className="text-right font-medium text-[var(--ink)]">MoMo · Orange Money · Card</span>
+                    <span className="text-right font-medium text-[var(--ink)]">MTN MoMo · Orange Money</span>
                   </li>
                 </ul>
                 <Link href={enrolHref(p)} className="btn btn-green mt-7 w-full">

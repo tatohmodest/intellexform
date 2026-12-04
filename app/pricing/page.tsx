@@ -11,7 +11,7 @@ import AdvisorDock from '@/components/landing/AdvisorDock';
 export const metadata: Metadata = {
   title: 'Pricing · What you pay for at InTelleX',
   description:
-    'Library membership, Foundations and career programmes compared: what each includes, what it costs, and how to pay monthly with MTN MoMo, Orange Money or card.',
+    'Library membership, Foundations and career programmes compared: what each includes, what it costs, and how to pay monthly with MTN MoMo or Orange Money.',
 };
 
 /** What one month of a career programme is made of. Kept to things every programme includes. */
@@ -120,8 +120,8 @@ export default function PricingPage() {
           <div className="eyebrow">Every programme</div>
           <h2 className="mt-3 text-[34px] leading-[1.08] sm:text-[48px]">All prices, nothing hidden.</h2>
           <p className="mt-4 text-[15.5px] text-[#4b5563]">
-            A one-time registration fee of {priceNumber(REGISTRATION_FEE)} XAF applies to programmes. Pay with MTN MoMo, Orange Money
-            or card.
+            A one-time registration fee of {priceNumber(REGISTRATION_FEE)} XAF applies to programmes. Pay with MTN MoMo or Orange Money.
+            No card, no auto-renewal: nothing is ever charged without you.
           </p>
         </div>
         <div className="mt-10 flex flex-col gap-8">

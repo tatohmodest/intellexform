@@ -1,0 +1,205 @@
+{
+  "created_by": "seed-scout",
+  "generated": "2026-11-26",
+  "low_stars": 2,
+  "weak_point_by": "gap",
+  "theme_labels": {
+    "fees": "fees and pricing",
+    "cancellations": "cancellations and no-shows",
+    "support": "customer support",
+    "bugs": "bugs and app quality",
+    "trust": "trust and safety",
+    "payments": "payments and refunds",
+    "availability": "availability"
+  },
+  "apps": [
+    {
+      "name": "Udemy",
+      "app_name": "Udemy: Build Career Skills",
+      "app_id": 562413829,
+      "rating": 4.7,
+      "ratings": 76837,
+      "reviews_read": 400,
+      "low_reviews": 331,
+      "themes": {
+        "fees": 18,
+        "cancellations": 5,
+        "support": 43,
+        "bugs": 139,
+        "trust": 15,
+        "payments": 25,
+        "availability": 2
+      },
+      "top_theme": "bugs",
+      "weak_point": "bugs and app quality",
+      "weak_point_count": 139,
+      "weak_point_share": 42.0,
+      "weak_point_rule": "sets it apart",
+      "gap_points": 19.6,
+      "most_mentioned": "bugs",
+      "weak_point_line": "139 of 331 recent 1-2 star reviews mention bugs and app quality",
+      "examples": [
+        {
+          "title": "Not working",
+          "date": "2026-11-16",
+          "stars": 1
+        },
+        {
+          "title": "iPad app doesn’t work",
+          "date": "2026-11-14",
+          "stars": 1
+        },
+        {
+          "title": "Content Great, App Horrible",
+          "date": "2026-11-12",
+          "stars": 2
+        }
+      ],
+      "reviews_from": "2025-02-20",
+      "reviews_to": "2026-11-24",
+      "fetched": "2026-11-26",
+      "source": "https://itunes.apple.com/us/rss/customerreviews/page=1/id=562413829/sortby=mostrecent/json (pages 1-8)"
+    },
+    {
+      "name": "Coursera",
+      "app_name": "Coursera: Grow your career",
+      "app_id": 736535961,
+      "rating": 4.8,
+      "ratings": 178463,
+      "reviews_read": 500,
+      "low_reviews": 217,
+      "themes": {
+        "fees": 19,
+        "cancellations": 31,
+        "support": 44,
+        "bugs": 56,
+        "trust": 21,
+        "payments": 36,
+        "availability": 2
+      },
+      "top_theme": "cancellations",
+      "weak_point": "cancellations and no-shows",
+      "weak_point_count": 31,
+      "weak_point_share": 14.3,
+      "weak_point_rule": "sets it apart",
+      "gap_points": 8.9,
+      "most_mentioned": "bugs",
+      "weak_point_line": "31 of 217 recent 1-2 star reviews mention cancellations and no-shows",
+      "examples": [
+        {
+          "title": "Tried to reactivate my sub after i cancelled",
+          "date": "2026-11-19",
+          "stars": 1
+        },
+        {
+          "title": "Poor quality app, customer service policies are very poor",
+          "date": "2026-10-05",
+          "stars": 1
+        },
+        {
+          "title": "Don’t cancel your subscription if you want a refund",
+          "date": "2026-09-20",
+          "stars": 1
+        }
+      ],
+      "reviews_from": "2024-07-08",
+      "reviews_to": "2026-11-22",
+      "fetched": "2026-11-26",
+      "source": "https://itunes.apple.com/us/rss/customerreviews/page=1/id=736535961/sortby=mostrecent/json (pages 1-10)"
+    },
+    {
+      "name": "Sololearn",
+      "app_name": "Sololearn: Learn to Code",
+      "app_id": 1210079064,
+      "rating": 4.8,
+      "ratings": 82339,
+      "reviews_read": 500,
+      "low_reviews": 171,
+      "themes": {
+        "fees": 30,
+        "cancellations": 16,
+        "support": 17,
+        "bugs": 32,
+        "trust": 12,
+        "payments": 27,
+        "availability": 1
+      },
+      "top_theme": "fees",
+      "weak_point": "fees and pricing",
+      "weak_point_count": 30,
+      "weak_point_share": 17.5,
+      "weak_point_rule": "sets it apart",
+      "gap_points": 9.8,
+      "most_mentioned": "bugs",
+      "weak_point_line": "30 of 171 recent 1-2 star reviews mention fees and pricing",
+      "examples": [
+        {
+          "title": "Greedy company",
+          "date": "2026-10-09",
+          "stars": 1
+        },
+        {
+          "title": "Greedy",
+          "date": "2026-09-23",
+          "stars": 1
+        },
+        {
+          "title": "Too greedy",
+          "date": "2026-08-25",
+          "stars": 2
+        }
+      ],
+      "reviews_from": "2024-04-25",
+      "reviews_to": "2026-11-23",
+      "fetched": "2026-11-26",
+      "source": "https://itunes.apple.com/us/rss/customerreviews/page=1/id=1210079064/sortby=mostrecent/json (pages 1-10)"
+    },
+    {
+      "name": "Mimo",
+      "app_name": "Mimo: Learn Python Coding & AI",
+      "app_id": 1133960732,
+      "rating": 4.8,
+      "ratings": 111435,
+      "reviews_read": 500,
+      "low_reviews": 113,
+      "themes": {
+        "fees": 14,
+        "cancellations": 12,
+        "support": 10,
+        "bugs": 24,
+        "trust": 6,
+        "payments": 19,
+        "availability": 0
+      },
+      "top_theme": "payments",
+      "weak_point": "payments and refunds",
+      "weak_point_count": 19,
+      "weak_point_share": 16.8,
+      "weak_point_rule": "sets it apart",
+      "gap_points": 4.6,
+      "most_mentioned": "bugs",
+      "weak_point_line": "19 of 113 recent 1-2 star reviews mention payments and refunds",
+      "examples": [
+        {
+          "title": "Refund policy",
+          "date": "2026-11-11",
+          "stars": 1
+        },
+        {
+          "title": "They will charge you without telling you",
+          "date": "2026-11-04",
+          "stars": 1
+        },
+        {
+          "title": "Scammers",
+          "date": "2026-09-21",
+          "stars": 1
+        }
+      ],
+      "reviews_from": "2025-12-08",
+      "reviews_to": "2026-11-22",
+      "fetched": "2026-11-26",
+      "source": "https://itunes.apple.com/us/rss/customerreviews/page=1/id=1133960732/sortby=mostrecent/json (pages 1-10)"
+    }
+  ]
+}
