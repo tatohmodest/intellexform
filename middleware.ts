@@ -51,19 +51,9 @@ function hostnameOf(req: NextRequest): string {
   return raw.split(':')[0].toLowerCase();
 }
 
-/** Marketing pages the Android app never shows. */
-const APP_MARKETING = new Set([
-  '/', '/about', '/pricing', '/why-intellex', '/enterprise', '/ecosystem', '/network', '/register', '/junior-dev', '/internships', '/site',
-]);
-
-/** Where the Android app goes instead of a marketing page, or null to load the page as asked. */
+/** In the Android app only the home page is skipped: it opens on the welcome slides (or the dashboard). */
 function appRedirect(pathname: string, signedIn: boolean): string | null {
-  const programme = pathname.match(/^\/programmes(?:\/([a-z0-9-]+))?\/?$/i);
-  if (programme) {
-    const book = programme[1] ? `/dashboard/apply?programme=${programme[1]}` : '/dashboard/apply';
-    return signedIn ? book : `/signup?next=${encodeURIComponent(book)}`;
-  }
-  if (APP_MARKETING.has(pathname)) return signedIn ? '/dashboard' : '/welcome';
+  if (pathname === '/') return signedIn ? '/dashboard' : '/welcome';
   return null;
 }
 

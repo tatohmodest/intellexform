@@ -8,44 +8,36 @@ import { REGISTRATION_FEE } from '@/lib/positioning';
 /** The programmes people ask about most, first. */
 const FEATURED = ['fullstack', 'cybersecurity', 'data-analysis', 'flutter-mobile-design', 'python', 'digital-marketing'];
 
-/** Real dashboard features, shown to students in place of programme adverts. */
-const STUDENT_TILES = [
-  { href: '/dashboard/tutor', title: 'AI tutor', body: 'Ask about any lesson, any time.', doodle: 'reading', bg: '#effaf4' },
-  { href: '/dashboard/library', title: 'Library', body: 'Turn a book into a guided lesson path.', doodle: 'sittingreading', bg: '#f4f1ff' },
-  { href: '/dashboard/videos', title: 'Video hall', body: 'Watch and take notes side by side.', doodle: 'coffee', bg: '#fff7e6' },
-  { href: '/dashboard/courses', title: 'Tutorials', body: 'Self-paced tutorials to practise between classes.', doodle: 'plant', bg: '#eef5ff' },
-];
-
 const ANN_BG = ['#effaf4', '#fff7e6'];
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 /**
  * "What's on" board at the top of the learner dashboard: a bento grid with the next cohort,
- * the latest announcements and programme cards (or study tools, for students).
+ * the latest announcements, then a swipeable row of every programme.
  */
-export default function DashboardBoard({ announcements, isStudent }: { announcements: AnnouncementView[]; isStudent: boolean }) {
-  const programmes = FEATURED.map((id) => FLAGSHIP_PROGRAMMES.find((p) => p.id === id))
-    .filter((p): p is NonNullable<typeof p> => Boolean(p))
-    .slice(0, 4);
+export default function DashboardBoard({ announcements }: { announcements: AnnouncementView[]; isStudent?: boolean }) {
+  // Most-asked first, then every other programme.
+  const programmes = [...FLAGSHIP_PROGRAMMES].sort((a, b) => {
+    const ia = FEATURED.indexOf(a.id);
+    const ib = FEATURED.indexOf(b.id);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
   const news = announcements.slice(0, 2);
 
   return (
     <section className="mt-8">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-[21px] leading-tight">What&apos;s on at InTelleX</h2>
-        <Link
-          href={isStudent ? '/dashboard/announcements' : '/dashboard/apply'}
-          className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[var(--green-deep)]"
-        >
-          {isStudent ? 'All news' : 'All programmes'} <ArrowRight size={13} />
+        <Link href="/dashboard/announcements" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[var(--green-deep)]">
+          All news <ArrowRight size={13} />
         </Link>
       </div>
 
       <div className="grid auto-rows-[minmax(140px,auto)] grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Feature tile: the next cohort */}
         <Link
-          href={isStudent ? '/dashboard/calendar' : '/dashboard/apply'}
+          href="/programmes"
           className="group relative col-span-2 row-span-2 flex min-h-[300px] flex-col justify-between overflow-hidden rounded-[24px] bg-[#0c1116] p-6 text-white"
         >
           <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full" style={{ background: 'radial-gradient(circle, rgba(0,179,105,.45), transparent 65%)' }} />
@@ -59,12 +51,10 @@ export default function DashboardBoard({ announcements, isStudent }: { announcem
               <span className="block text-[#00b369]">{NEXT_COHORT.label}</span>
             </p>
             <p className="mt-2 max-w-[360px] text-[14px] leading-relaxed text-[#aab4be]">
-              {isStudent
-                ? 'Your classes show in Calendar and Classroom as soon as they are scheduled.'
-                : `Book your seat with the ${priceNumber(REGISTRATION_FEE)} FCFA registration fee. Pay tuition later, monthly or in full.`}
+              {`Explore the programmes and book your seat with the ${priceNumber(REGISTRATION_FEE)} FCFA registration fee. Pay tuition later, monthly or in full.`}
             </p>
             <span className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#00b369] px-5 text-[14.5px] font-semibold transition-transform group-hover:translate-x-0.5">
-              {isStudent ? 'Open calendar' : 'Book your seat'} <ArrowRight size={16} />
+              See available programmes <ArrowRight size={16} />
             </span>
           </div>
         </Link>
@@ -105,48 +95,41 @@ export default function DashboardBoard({ announcements, isStudent }: { announcem
           </div>
         )}
 
-        {/* Programme adverts for learners, study tools for students */}
-        {isStudent
-          ? STUDENT_TILES.map((t) => (
-              <Link
-                key={t.href}
-                href={t.href}
-                className="group flex flex-col justify-between overflow-hidden rounded-[24px] border border-[#e7e9ec] p-4 transition-shadow hover:shadow-[0_18px_40px_-28px_rgba(12,17,22,.45)]"
-                style={{ background: t.bg }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/doodles/${t.doodle}.svg`} alt="" className="h-16 w-auto self-end select-none" />
-                <div>
-                  <p className="text-[16px] font-semibold">{t.title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[#4b5563]">{t.body}</p>
-                </div>
-              </Link>
-            ))
-          : programmes.map((p) => (
-              <Link
-                key={p.id}
-                href={`/dashboard/apply?programme=${p.id}`}
-                className="group relative flex min-h-[190px] flex-col justify-end overflow-hidden rounded-[24px] bg-[#eef8f2]"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={programmeCover(p.id)}
-                  alt=""
-                  loading="lazy"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
-                />
-                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0c1116]/90 via-[#0c1116]/35 to-transparent" />
-                <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#0c1116] backdrop-blur">
-                  {p.duration}
-                </span>
-                <div className="relative p-4 text-white">
-                  <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{p.title.replace(/ Development$/, '')}</p>
-                  <p className="mt-0.5 text-[12px] text-white/75">
-                    {p.monthlyXAF ? `${priceNumber(p.monthlyXAF)} XAF / month` : `${priceNumber(p.priceXAF)} XAF`}
-                  </p>
-                </div>
-              </Link>
-            ))}
+      </div>
+
+      {/* Programme row: swipe on phones, every programme opens its own page */}
+      <div className="mb-4 mt-9 flex items-center justify-between gap-3">
+        <h2 className="text-[21px] leading-tight">Available programmes</h2>
+        <Link href="/programmes" className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[var(--green-deep)]">
+          See all <ArrowRight size={13} />
+        </Link>
+      </div>
+      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+        {programmes.map((p) => (
+          <Link
+            key={p.id}
+            href={`/programmes/${p.id}`}
+            className="group relative flex h-[220px] w-[72%] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-[24px] bg-[#eef8f2] sm:w-[260px]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={programmeCover(p.id)}
+              alt=""
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+            />
+            <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0c1116]/90 via-[#0c1116]/35 to-transparent" />
+            <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#0c1116] backdrop-blur">
+              {p.duration}
+            </span>
+            <div className="relative p-4 text-white">
+              <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{p.title.replace(/ Development$/, '')}</p>
+              <p className="mt-0.5 text-[12px] text-white/75">
+                {p.monthlyXAF ? `${priceNumber(p.monthlyXAF)} XAF / month` : `${priceNumber(p.priceXAF)} XAF`}
+              </p>
+            </div>
+          </Link>
+        ))}
       </div>
     </section>
   );
