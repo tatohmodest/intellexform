@@ -6,7 +6,7 @@
   "scripts": {
     "sync": "cap sync android",
     "open": "cap open android",
-    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --iconBackgroundColor '#0c1116' --iconBackgroundColorDark '#0c1116' --splashBackgroundColor '#0c1116' --splashBackgroundColorDark '#0c1116'",
+    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' --splashBackgroundColor '#0c1116' --splashBackgroundColorDark '#0c1116'",
     "apk:debug": "cd android && ./gradlew assembleDebug",
     "aab:release": "cd android && ./gradlew bundleRelease"
   },

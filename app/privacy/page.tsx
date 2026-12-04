@@ -78,7 +78,7 @@ export default function PrivacyPage() {
         <p className="mt-3 text-[14px] text-[#6b7280]">Last updated {UPDATED}</p>
         <div className="mt-10 space-y-9">
           {SECTIONS.map((s) => (
-            <section key={s.h}>
+            <section key={s.h} id={s.h.toLowerCase().replace(/[^a-z0-9]+/g, '-')} className="scroll-mt-24">
               <h2 className="text-[19px] font-semibold text-[#0c1116]">{s.h}</h2>
               {s.p.map((t) => (
                 <p key={t} className="mt-3 text-[15.5px] leading-[1.65] text-[#4b5563]">
