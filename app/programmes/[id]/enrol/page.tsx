@@ -60,6 +60,7 @@ export default function EnrolPage({ params }: { params: { id: string } }) {
             registrationFee: p.registrationFee,
             logoUrl: p.logoUrl,
             categoryLabel: p.categoryLabel,
+            canRegisterOnly: !p.short && p.registrationFee > 0,
           }}
         />
       </main>

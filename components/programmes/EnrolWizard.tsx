@@ -18,6 +18,8 @@ export type EnrolProgramme = {
   registrationFee: number;
   logoUrl: string;
   categoryLabel: string;
+  /** Full programmes can be booked by paying only the registration fee. */
+  canRegisterOnly?: boolean;
 };
 
 const LEVELS = ['Complete beginner', 'I know some basics', 'I already build things'];
@@ -34,7 +36,7 @@ export default function EnrolWizard({ programme: p }: { programme: EnrolProgramm
   const saving = monthlyTotal && monthlyTotal > p.priceXAF ? monthlyTotal - p.priceXAF : 0;
 
   const [step, setStep] = useState(0);
-  const [plan, setPlan] = useState<'full' | 'monthly'>('full');
+  const [plan, setPlan] = useState<'full' | 'monthly' | 'register'>('full');
   const [level, setLevel] = useState('');
   const [start, setStart] = useState('');
   const [name, setName] = useState('');
@@ -80,7 +82,12 @@ export default function EnrolWizard({ programme: p }: { programme: EnrolProgramm
   }
 
   const close = () => router.push(`/programmes/${p.id}`);
-  const next = () => (step === TOTAL - 1 ? submit() : setStep((s) => s + 1));
+  const registerOnly = plan === 'register' && p.canRegisterOnly;
+  const next = () => {
+    // Registration only: pay the fee now in the dashboard, tuition later in School fees.
+    if (step === 0 && registerOnly) return router.push(`/dashboard/apply?programme=${p.id}`);
+    return step === TOTAL - 1 ? submit() : setStep((s) => s + 1);
+  };
   const back = step > 0 ? () => setStep((s) => s - 1) : undefined;
   const label = (n: number) => `${t('Step')} ${String(n + 1).padStart(2, '0')}`;
 
@@ -141,9 +148,20 @@ export default function EnrolWizard({ programme: p }: { programme: EnrolProgramm
                 onClick={() => setPlan('monthly')}
               />
             ) : null}
+            {p.canRegisterOnly && p.registrationFee > 0 ? (
+              <RadioOption
+                label={t('Register only for now')}
+                hint={t('Book your seat and get your student ID. Pay tuition later, monthly or in full.')}
+                aside={<span className="text-[15px] font-bold text-[var(--navy)]">{money(p.registrationFee)} XAF</span>}
+                selected={plan === 'register'}
+                onClick={() => setPlan('register')}
+              />
+            ) : null}
           </div>
           <p className="mt-5 text-[13.5px] text-[#8a909a]">
-            {t('Registration fee')}: {money(p.registrationFee)} XAF · MTN MoMo · Orange Money · {t('Card')}
+            {registerOnly
+              ? `${t('You pay')} ${money(p.registrationFee)} XAF ${t('now with MTN MoMo or Orange Money. Tuition shows in School fees when you are ready.')}`
+              : `${t('Registration fee')}: ${money(p.registrationFee)} XAF · MTN MoMo · Orange Money`}
           </p>
         </>
       )}
@@ -233,7 +251,7 @@ export default function EnrolWizard({ programme: p }: { programme: EnrolProgramm
         disabled={!canNext}
         loading={sending}
         final={step === TOTAL - 1}
-        nextLabel={step === TOTAL - 1 ? t('Send enrolment') : t('Next')}
+        nextLabel={step === TOTAL - 1 ? t('Send enrolment') : step === 0 && registerOnly ? t('Pay registration') : t('Next')}
         backLabel={t('Back')}
       />
     </StepCard>

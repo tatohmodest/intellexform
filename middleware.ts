@@ -148,7 +148,7 @@ export async function middleware(req: NextRequest) {
 
   if (pathname.startsWith('/dashboard') && !valid) {
     const login = new URL('/login', req.url);
-    login.searchParams.set('next', pathname);
+    login.searchParams.set('next', pathname + req.nextUrl.search);
     if (stale) login.searchParams.set('expired', '1');
     return finish(NextResponse.redirect(login));
   }

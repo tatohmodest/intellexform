@@ -12,7 +12,6 @@ import {
   ClipboardList,
   Clock,
   Flame,
-  Megaphone,
   Sparkles,
   Trophy,
   Wallet,
@@ -27,9 +26,8 @@ import { getStudentMembership } from '@/lib/learn/studentAccess';
 import { getMyApplication } from '@/lib/learn/applications';
 import { interestLabels } from '@/lib/learn/interests';
 import BecomeStudentBanner from '@/components/dashboard/BecomeStudentBanner';
-import ProgrammeShelf from '@/components/dashboard/ProgrammeShelf';
+import DashboardBoard from '@/components/dashboard/DashboardBoard';
 import InstitutionForms from '@/components/dashboard/InstitutionForms';
-import AnnouncementCard from '@/components/dashboard/AnnouncementCard';
 import { listFillableDatasetsForUser } from '@/lib/staff/dataWorkspace';
 import { listVisibleAnnouncements } from '@/lib/staff/store';
 import { listNotifications } from '@/lib/learn/notifications';
@@ -168,7 +166,7 @@ export default async function DashboardOverview() {
         ))}
       </section>
 
-      {!isStudent ? <ProgrammeShelf /> : null}
+      <DashboardBoard announcements={visibleAnnouncements} isStudent={isStudent} />
 
       {!isStudent ? (
         <div className="mt-6">
@@ -365,25 +363,6 @@ export default async function DashboardOverview() {
             </div>
           </section>
 
-          <section>
-            <SectionTitle title="Announcements" href="/dashboard/announcements" linkLabel="All" />
-            {visibleAnnouncements.length > 0 ? (
-              <ul className="space-y-3">
-                {visibleAnnouncements.slice(0, 2).map((item) => (
-                  <li key={item.id}>
-                    <AnnouncementCard item={item} compact />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="flex items-center gap-3 rounded-2xl bg-white p-4 text-[14px] text-[var(--ink-soft)]">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--pastel-butter)] text-[var(--navy)]">
-                  <Megaphone size={16} />
-                </span>
-                No announcements yet.
-              </div>
-            )}
-          </section>
 
           {recentNotes.length > 0 ? (
             <section>
