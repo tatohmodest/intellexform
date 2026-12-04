@@ -95,6 +95,9 @@ export default function Footer() {
             <Link href="/contact" className="mb-2.5 block text-[14px] transition-colors hover:text-white">
               {tr('Contact form')}
             </Link>
+            <Link href="/privacy" className="mb-2.5 block text-[14px] transition-colors hover:text-white">
+              {tr('Privacy policy')}
+            </Link>
             <p className="mt-4 text-[13px]">{tr('Douala, Cameroon')}</p>
           </div>
         </div>

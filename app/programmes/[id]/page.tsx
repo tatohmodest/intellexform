@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { programmeCover } from '@/lib/programmeCovers';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import {
@@ -21,7 +22,7 @@ import Footer from '@/components/landing/Footer';
 import AdvisorDock from '@/components/landing/AdvisorDock';
 import AskAdvisorButton from '@/components/landing/AskAdvisorButton';
 import ProgrammeCard from '@/components/programmes/ProgrammeCard';
-import Doodle, { CATEGORY_DOODLE } from '@/components/landing/Doodle';
+import Doodle from '@/components/landing/Doodle';
 import { buildWhatsappLink } from '@/lib/whatsapp';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { translateUiText } from '@/lib/i18n/translate';
@@ -115,12 +116,9 @@ export default function ProgrammePage({ params }: { params: { id: string } }) {
               </AskAdvisorButton>
             </div>
           </div>
-          <div className="line-card relative hidden items-center justify-center overflow-hidden p-12 lg:flex">
-            <div
-              className="pointer-events-none absolute inset-0 opacity-60"
-              style={{ backgroundImage: 'radial-gradient(#e7e9ec 1px, transparent 1px)', backgroundSize: '18px 18px' }}
-            />
-            <Doodle name={CATEGORY_DOODLE[p.category]} className="relative max-h-[340px] w-full max-w-[420px] object-contain" />
+          <div className="overflow-hidden rounded-[24px] border border-[#e7e9ec]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={programmeCover(p.id)} alt="" className="aspect-[16/9] w-full object-cover" />
           </div>
         </div>
       </section>

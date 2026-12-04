@@ -51,6 +51,22 @@ function hostnameOf(req: NextRequest): string {
   return raw.split(':')[0].toLowerCase();
 }
 
+/** Marketing pages the Android app never shows. */
+const APP_MARKETING = new Set([
+  '/', '/about', '/pricing', '/why-intellex', '/enterprise', '/ecosystem', '/network', '/register', '/junior-dev', '/internships', '/site',
+]);
+
+/** Where the Android app goes instead of a marketing page, or null to load the page as asked. */
+function appRedirect(pathname: string, signedIn: boolean): string | null {
+  const programme = pathname.match(/^\/programmes(?:\/([a-z0-9-]+))?\/?$/i);
+  if (programme) {
+    const book = programme[1] ? `/dashboard/apply?programme=${programme[1]}` : '/dashboard/apply';
+    return signedIn ? book : `/signup?next=${encodeURIComponent(book)}`;
+  }
+  if (APP_MARKETING.has(pathname)) return signedIn ? '/dashboard' : '/welcome';
+  return null;
+}
+
 /**
  * - Custom campus hosts rewrite landing paths to the campus gateway
  * - Valid signed-in visitors on the platform host hitting `/` go to the dashboard
@@ -105,6 +121,13 @@ export async function middleware(req: NextRequest) {
   // Only a *valid* session may skip the marketing home.
   if (pathname === '/' && valid && !customHost) {
     return finish(NextResponse.redirect(new URL('/dashboard', req.url)));
+  }
+
+  // The Android app never shows the marketing site: guests get the welcome slides, learners the dashboard,
+  // and programme pages open the in-app "book your seat" screen.
+  if (!customHost && !isApi && (req.headers.get('user-agent') || '').includes('IntellexApp/')) {
+    const target = appRedirect(pathname, valid);
+    if (target) return finish(NextResponse.redirect(new URL(target, req.url)));
   }
 
   // Link-preview crawlers can't sign in: serve them the public course page so shares show the course card.

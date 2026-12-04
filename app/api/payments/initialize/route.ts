@@ -22,6 +22,8 @@ import {
 } from '@/lib/learn/ecosystem';
 import { computeCommission } from '@/lib/learn/commission';
 import type { OrderKind } from '@/lib/types';
+import { getProgramById } from '@/lib/programs';
+import { isOfficialStudent } from '@/lib/learn/studentAccess';
 
 function parseCheckoutContact(body: Record<string, unknown>): {
   operator: PayOperator;
@@ -82,6 +84,7 @@ export async function POST(req: NextRequest) {
         courseName: course.name,
         amountXAF: course.currentPrice,
         paymentMethod: 'PayUnit',
+        operator,
         gateway,
         transactionId,
         status: 'pending',
@@ -167,6 +170,7 @@ export async function POST(req: NextRequest) {
         courseName: course.title,
         amountXAF: breakdown.priceXAF,
         paymentMethod: 'PayUnit',
+        operator,
         gateway,
         transactionId,
         status: 'pending',
@@ -252,6 +256,7 @@ export async function POST(req: NextRequest) {
         courseName: `Session with ${mentor.name}`,
         amountXAF: breakdown.priceXAF,
         paymentMethod: 'PayUnit',
+        operator,
         gateway,
         transactionId,
         status: 'pending',
@@ -315,6 +320,7 @@ export async function POST(req: NextRequest) {
         courseName: productName,
         amountXAF: amount,
         paymentMethod: 'PayUnit',
+        operator,
         gateway,
         transactionId,
         status: 'pending',
@@ -352,6 +358,65 @@ export async function POST(req: NextRequest) {
           plan,
           amountXAF: amount,
         },
+        { status: 201 },
+      );
+    }
+
+    // ── Student registration: pay the registration fee, become a student ──────
+    if (kind === 'student_registration') {
+      const programme = getProgramById(String(body.programmeId || ''));
+      if (!programme || programme.type !== 'full') {
+        return NextResponse.json({ error: 'Choose a programme.' }, { status: 400 });
+      }
+      if (await isOfficialStudent(session.uid)) {
+        return NextResponse.json({ error: 'already_student' }, { status: 409 });
+      }
+      const amount = Math.max(0, programme.registrationFee || 0);
+      if (amount <= 0) {
+        return NextResponse.json({ error: 'No registration fee is set for this programme.' }, { status: 400 });
+      }
+      const productName = `Registration · ${programme.title}`;
+
+      await createOrder({
+        fullName,
+        whatsapp,
+        email,
+        phone: contact.phone,
+        courseId: `registration-${programme.id}`,
+        courseSlug: programme.id,
+        courseName: productName,
+        amountXAF: amount,
+        paymentMethod: 'PayUnit',
+        operator,
+        gateway,
+        transactionId,
+        status: 'pending',
+        createdAt: new Date(),
+        paidAt: null,
+        kind: 'student_registration',
+        userId: session.uid,
+        productId: programme.id,
+        programmeId: programme.id,
+        fulfilled: false,
+      });
+
+      const pay = await startDirectPay({
+        useLive,
+        callbackBase,
+        origin,
+        transactionId,
+        amount,
+        description: productName,
+        phone: contact.phone,
+        operator,
+      });
+      if (!pay.ok) {
+        await updateOrderStatus(transactionId, 'failed').catch(() => {});
+        return NextResponse.json({ error: pay.error }, { status: 502 });
+      }
+
+      return NextResponse.json(
+        { success: true, transactionId, direct: true, mock: pay.mock, message: pay.message, amountXAF: amount },
         { status: 201 },
       );
     }

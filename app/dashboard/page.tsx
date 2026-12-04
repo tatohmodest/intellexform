@@ -27,6 +27,7 @@ import { getStudentMembership } from '@/lib/learn/studentAccess';
 import { getMyApplication } from '@/lib/learn/applications';
 import { interestLabels } from '@/lib/learn/interests';
 import BecomeStudentBanner from '@/components/dashboard/BecomeStudentBanner';
+import ProgrammeShelf from '@/components/dashboard/ProgrammeShelf';
 import InstitutionForms from '@/components/dashboard/InstitutionForms';
 import AnnouncementCard from '@/components/dashboard/AnnouncementCard';
 import { listFillableDatasetsForUser } from '@/lib/staff/dataWorkspace';
@@ -166,6 +167,8 @@ export default async function DashboardOverview() {
           </div>
         ))}
       </section>
+
+      {!isStudent ? <ProgrammeShelf /> : null}
 
       {!isStudent ? (
         <div className="mt-6">

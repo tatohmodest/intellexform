@@ -2,12 +2,18 @@
 
 import { useEffect } from 'react';
 import { ensureServiceWorker } from '@/lib/push/browser';
+import { isNativeApp } from '@/lib/nativeApp';
 
 /** Registers the PWA service worker (needed for install + Web Push). */
 export default function PwaRegister() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (!('serviceWorker' in navigator)) return;
+    // The Android app loads pages live and sends alerts through Firebase: no web service worker there.
+    if (isNativeApp()) {
+      navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+      return;
+    }
 
     const register = () => {
       ensureServiceWorker()

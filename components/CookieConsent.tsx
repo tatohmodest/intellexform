@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Cookie, X } from 'lucide-react';
 import { useT } from '@/components/i18n/I18nRoot';
+import { isNativeApp } from '@/lib/nativeApp';
 
 const STORAGE_KEY = 'intellex_cookie_consent';
 
@@ -11,6 +12,8 @@ export default function CookieConsent() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
+    // The Android app only uses the sign-in cookie; its privacy terms are accepted on Google Play.
+    if (isNativeApp()) return;
     try {
       if (!localStorage.getItem(STORAGE_KEY)) {
         const t = setTimeout(() => setShow(true), 800);

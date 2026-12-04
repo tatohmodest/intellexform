@@ -1,0 +1,22 @@
+{
+  "name": "intellex-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "InTelleX for Android: a Capacitor shell around https://intellex.loopingbinary.com",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "assets": "node scripts/make-assets.mjs && capacitor-assets generate --android --iconBackgroundColor '#0c1116' --iconBackgroundColorDark '#0c1116' --splashBackgroundColor '#0c1116' --splashBackgroundColorDark '#0c1116'",
+    "apk:debug": "cd android && ./gradlew assembleDebug",
+    "aab:release": "cd android && ./gradlew bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/push-notifications": "^8.1.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "8.6.3"
+  }
+}

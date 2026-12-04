@@ -149,6 +149,41 @@ export async function fulfillPaidOrder(transactionId: string): Promise<Order | n
         transactionId,
       });
     }
+
+    if (kind === 'student_registration' && order.userId) {
+      const { getProgramById } = await import('@/lib/programs');
+      const { activateStudentMembership } = await import('@/lib/learn/studentAccess');
+      const { NEXT_COHORT } = await import('@/lib/programmeCovers');
+      const programme = getProgramById(String(order.programmeId || order.productId || ''));
+      const membership = await activateStudentMembership({
+        userId: order.userId,
+        program: programme?.title || order.courseName.replace(/^Registration · /, ''),
+        name: order.fullName,
+        email: order.email || null,
+        status: 'active',
+      });
+      const { getDb } = await import('@/lib/repo');
+      const db = await getDb();
+      await db.collection('student_records').updateOne(
+        { userId: order.userId },
+        { $set: { cohort: NEXT_COHORT.label, programmeId: programme?.id || '', registrationTx: transactionId } },
+      );
+      try {
+        const { createNotification } = await import('@/lib/learn/notifications');
+        await createNotification({
+          userId: order.userId,
+          title: 'Your seat is booked. Welcome to InTelleX!',
+          body: `You are now a student${membership.matricule ? ` (${membership.matricule})` : ''} in ${
+            programme?.title || 'your programme'
+          }. Classes start ${NEXT_COHORT.label}. Your receipt is ready.`,
+          href: `/dashboard/receipts/${transactionId}`,
+          kind: 'system',
+          data: { transactionId },
+        });
+      } catch (err) {
+        console.error('fulfill student_registration notify failed:', err);
+      }
+    }
   } catch (err) {
     console.error('fulfillPaidOrder failed:', err);
     // Leave fulfilled=false so notify/verify can retry.

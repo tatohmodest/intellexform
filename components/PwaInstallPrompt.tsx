@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Download, Share, PlusSquare, X, Smartphone } from 'lucide-react';
+import { isNativeApp } from '@/lib/nativeApp';
 import { readCampusPwaBrand, type CampusPwaBrandInfo } from '@/components/CampusPwaBrand';
 
 const STORAGE_KEY = 'intellex_pwa_install_prompt';
@@ -14,6 +15,8 @@ type BeforeInstallPromptEvent = Event & {
 
 function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
+  // Inside the Android app there is nothing to install.
+  if (isNativeApp()) return true;
   const mq = window.matchMedia('(display-mode: standalone)').matches;
   const iosStandalone = Boolean(
     (navigator as Navigator & { standalone?: boolean }).standalone,

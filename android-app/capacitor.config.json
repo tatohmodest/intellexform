@@ -1,0 +1,20 @@
+{
+  "appId": "com.loopingbinary.intellex",
+  "appName": "InTelleX",
+  "webDir": "www",
+  "server": {
+    "url": "https://intellex.loopingbinary.com",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "appendUserAgent": "IntellexApp/1.0 (Android)",
+    "backgroundColor": "#0c1116",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

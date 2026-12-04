@@ -1,5 +1,9 @@
 import webpush from 'web-push';
 import { getDb } from '@/lib/repo';
+import { sendFcm } from '@/lib/push/fcm';
+
+/** Android app devices are stored with this endpoint prefix and the Firebase token after it. */
+export const FCM_PREFIX = 'fcm:';
 
 export const PUSH_SUBSCRIPTIONS = 'push_subscriptions';
 const APP_SETTINGS = 'app_settings';
@@ -146,6 +150,12 @@ function statusOf(err: unknown): number | null {
 }
 
 async function sendOne(sub: StoredSubscription, body: string, keys: VapidKeys): Promise<void> {
+  if (sub.endpoint.startsWith(FCM_PREFIX)) {
+    const m = JSON.parse(body) as { title: string; body: string; url?: string; tag?: string };
+    const res = await sendFcm(sub.endpoint.slice(FCM_PREFIX.length), m);
+    if (res === 'gone') await deletePushSubscription(sub.endpoint);
+    return;
+  }
   applyVapid(keys);
   try {
     await webpush.sendNotification(

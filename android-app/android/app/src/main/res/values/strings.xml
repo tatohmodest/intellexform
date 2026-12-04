@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">InTelleX</string>
+    <string name="title_activity_main">InTelleX</string>
+    <string name="package_name">com.loopingbinary.intellex</string>
+    <string name="custom_url_scheme">com.loopingbinary.intellex</string>
+
+    <string name="download_started">Downloading…</string>
+    <string name="download_failed">The file could not be downloaded.</string>
+    <string name="alerts_channel">Alerts</string>
+    <string name="alerts_channel_description">Classes, assignments, grades, messages and payments</string>
+</resources>

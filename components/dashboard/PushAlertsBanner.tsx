@@ -5,6 +5,7 @@ import { BellRing, X } from 'lucide-react';
 import {
   isIosDevice,
   isStandalonePwa,
+  pushPermission,
   pushSupported,
   subscribeToPush,
 } from '@/lib/push/browser';
@@ -48,12 +49,13 @@ export default function PushAlertsBanner({ accent = '#00b369' }: { accent?: stri
       return;
     }
 
-    if (Notification.permission === 'denied') {
+    const permission = await pushPermission();
+    if (permission === 'denied') {
       setStatus('blocked');
       return;
     }
 
-    if (Notification.permission === 'granted') {
+    if (permission === 'granted') {
       const result = await subscribeToPush();
       if (result.ok) {
         setStatus('on');
@@ -79,7 +81,7 @@ export default function PushAlertsBanner({ accent = '#00b369' }: { accent?: stri
     const result = await subscribeToPush();
     setBusy(false);
     if (!result.ok) {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+      if ((await pushPermission()) === 'denied') {
         setStatus('blocked');
       } else {
         setError(result.error || 'Could not turn on alerts.');
@@ -188,15 +190,17 @@ export function PushAlertsSettings({ accent = '#00b369' }: { accent?: string }) 
       setStatus(isIosDevice() && !isStandalonePwa() ? 'needs-install' : 'unsupported');
       return;
     }
-    if (Notification.permission === 'denied') {
-      setStatus('blocked');
-      return;
-    }
-    if (Notification.permission === 'granted') {
-      subscribeToPush().then((result) => setStatus(result.ok ? 'on' : 'ready'));
-      return;
-    }
-    setStatus(isIosDevice() && !isStandalonePwa() ? 'needs-install' : 'ready');
+    pushPermission().then((permission) => {
+      if (permission === 'denied') {
+        setStatus('blocked');
+        return;
+      }
+      if (permission === 'granted') {
+        subscribeToPush().then((result) => setStatus(result.ok ? 'on' : 'ready'));
+        return;
+      }
+      setStatus(isIosDevice() && !isStandalonePwa() ? 'needs-install' : 'ready');
+    });
   }, []);
 
   async function enable() {
@@ -206,7 +210,7 @@ export function PushAlertsSettings({ accent = '#00b369' }: { accent?: string }) 
     setBusy(false);
     if (!result.ok) {
       setMessage(result.error || 'Could not turn on alerts.');
-      setStatus(Notification.permission === 'denied' ? 'blocked' : 'ready');
+      setStatus((await pushPermission()) === 'denied' ? 'blocked' : 'ready');
       return;
     }
     setStatus('on');

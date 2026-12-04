@@ -114,7 +114,7 @@ export interface ContactRequest {
 }
 
 /** What the student is buying through PayUnit. */
-export type OrderKind = 'catalogue' | 'teacher_course' | 'session_booking' | 'cert_subscription';
+export type OrderKind = 'catalogue' | 'teacher_course' | 'session_booking' | 'cert_subscription' | 'student_registration';
 
 /**
  * A purchase order created from a checkout flow. Stored in the `orders`
@@ -156,6 +156,10 @@ export interface Order {
     topic: string;
     durationMinutes: number;
   };
+  /** Mobile-money network the learner paid with (shown on the receipt). */
+  operator?: 'MTN' | 'ORANGE';
+  /** Programme booked (kind === student_registration). */
+  programmeId?: string;
   /** Cert subscription plan (kind === cert_subscription). */
   certPlan?: 'monthly' | 'yearly';
 }

@@ -1,4 +1,81 @@
 /** Browser-only Web Push helpers. Safe to import from client components. */
+import { isNativeApp, nativeBridge } from '@/lib/nativeApp';
+
+export type PushPermission = 'granted' | 'denied' | 'default';
+
+/** In the Android app: Firebase push, through Capacitor's push-notifications plugin. */
+function nativePush() {
+  return isNativeApp() ? nativeBridge() : null;
+}
+
+/** Whether this app build has Firebase (google-services.json); without it, registering would fail. */
+async function nativePushReady(): Promise<boolean> {
+  const cap = nativePush();
+  if (!cap) return false;
+  const info = await cap.nativePromise('IntellexNative', 'info').catch(() => ({}) as Record<string, unknown>);
+  return Boolean((info as { push?: boolean }).push);
+}
+
+/** The notification permission, in a browser or in the app. */
+export async function pushPermission(): Promise<PushPermission> {
+  const cap = nativePush();
+  if (cap) {
+    const p = await cap.nativePromise('PushNotifications', 'checkPermissions').catch(() => ({ receive: 'prompt' }));
+    const r = String((p as { receive?: string }).receive || 'prompt');
+    return r === 'granted' ? 'granted' : r === 'denied' ? 'denied' : 'default';
+  }
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'default';
+  return Notification.permission as PushPermission;
+}
+
+let nativeWired = false;
+let tokenWaiters: Array<(token: string | null) => void> = [];
+
+function wireNative(cap: NonNullable<ReturnType<typeof nativePush>>) {
+  if (nativeWired) return;
+  nativeWired = true;
+  cap.addListener('PushNotifications', 'registration', (d) => {
+    const token = String(d.value || '');
+    tokenWaiters.forEach((w) => w(token || null));
+    tokenWaiters = [];
+  });
+  cap.addListener('PushNotifications', 'registrationError', () => {
+    tokenWaiters.forEach((w) => w(null));
+    tokenWaiters = [];
+  });
+  // Tapping an alert opens its page.
+  cap.addListener('PushNotifications', 'pushNotificationActionPerformed', (d) => {
+    const n = (d.notification || {}) as { data?: Record<string, string> };
+    const href = n.data?.href || n.data?.url;
+    if (href && href.startsWith('/')) window.location.assign(href);
+  });
+}
+
+async function subscribeNative(): Promise<{ ok: boolean; error?: string }> {
+  const cap = nativePush();
+  if (!cap) return { ok: false, error: 'Alerts are not available.' };
+  if (!(await nativePushReady())) {
+    return { ok: false, error: 'Update the InTelleX app to turn on alerts.' };
+  }
+  wireNative(cap);
+  const p = await cap.nativePromise('PushNotifications', 'requestPermissions').catch(() => ({ receive: 'denied' }));
+  if ((p as { receive?: string }).receive !== 'granted') {
+    return { ok: false, error: 'Alerts are blocked. Allow notifications for InTelleX in the phone settings.' };
+  }
+  const token = await new Promise<string | null>((resolve) => {
+    tokenWaiters.push(resolve);
+    setTimeout(() => resolve(null), 15000);
+    cap.nativePromise('PushNotifications', 'register').catch(() => resolve(null));
+  });
+  if (!token) return { ok: false, error: 'Could not turn on alerts on this phone. Try again.' };
+  const save = await fetch('/api/push/subscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fcm: token }),
+  }).catch(() => null);
+  if (!save?.ok) return { ok: false, error: 'Could not save this phone for alerts.' };
+  return { ok: true };
+}
 
 export function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -12,6 +89,7 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 export function pushSupported(): boolean {
+  if (nativePush()) return true;
   return (
     typeof window !== 'undefined' &&
     'serviceWorker' in navigator &&
@@ -47,6 +125,7 @@ export async function ensureServiceWorker(): Promise<ServiceWorkerRegistration |
 }
 
 export async function subscribeToPush(): Promise<{ ok: boolean; error?: string }> {
+  if (nativePush()) return subscribeNative();
   if (!pushSupported()) {
     return { ok: false, error: 'This browser does not support push alerts.' };
   }

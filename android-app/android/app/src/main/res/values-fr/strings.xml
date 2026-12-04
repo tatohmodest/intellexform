@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="download_started">Téléchargement…</string>
+    <string name="download_failed">Le fichier n\'a pas pu être téléchargé.</string>
+    <string name="alerts_channel">Alertes</string>
+    <string name="alerts_channel_description">Cours, devoirs, notes, messages et paiements</string>
+</resources>

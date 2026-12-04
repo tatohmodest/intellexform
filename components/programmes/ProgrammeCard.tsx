@@ -1,14 +1,22 @@
 import Link from 'next/link';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { dailyXaf, programmeHref, priceNumber, type Programme } from '@/lib/programmes';
+import { programmeCover } from '@/lib/programmeCovers';
 
 /** White hairline programme card - real syllabus data, investment framing, one clear action. */
 export default function ProgrammeCard({ programme: p }: { programme: Programme }) {
   return (
     <Link
       href={programmeHref(p)}
-      className="group flex h-full flex-col rounded-[20px] border border-[#e7e9ec] bg-white p-6 transition-colors duration-200 hover:border-[rgba(0,179,105,0.5)] sm:p-7"
+      className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-[#e7e9ec] bg-white p-6 transition-colors duration-200 hover:border-[rgba(0,179,105,0.5)] sm:p-7"
     >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={programmeCover(p.id)}
+        alt=""
+        loading="lazy"
+        className="-mx-6 -mt-6 mb-5 aspect-[16/9] w-[calc(100%+3rem)] max-w-none object-cover transition-transform duration-300 group-hover:scale-[1.02] sm:-mx-7 sm:-mt-7 sm:w-[calc(100%+3.5rem)]"
+      />
       <div className="flex items-start justify-between gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#e7e9ec]">
           {/* eslint-disable-next-line @next/next/no-img-element */}

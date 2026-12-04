@@ -21,14 +21,16 @@ export default function BecomeStudentBanner({
           <GraduationCap size={19} />
         </span>
         <div className="min-w-0">
-          <h2 className="font-display text-[18px] leading-tight">Become a student</h2>
+          <h2 className="font-display text-[18px] leading-tight">Book your seat</h2>
           <p className="muted mt-0.5 text-[13.5px]">
-            {compact ? `Apply to ${institutionName}.` : `Apply to ${institutionName} to unlock classes, fees and your matricule.`}
+            {compact
+              ? 'Pay the registration fee and become a student.'
+              : `Pay the registration fee with MoMo or Orange Money and become a ${institutionName} student today.`}
           </p>
         </div>
       </div>
       <Link href="/dashboard/apply" className="chip chip-primary shrink-0">
-        Apply now →
+        Book my seat →
       </Link>
     </section>
   );
@@ -43,7 +45,7 @@ export function StudentFeaturePrompt({ institutionName }: { institutionName: str
       <h1 className="mt-3 font-display text-[26px] leading-tight">For enrolled students</h1>
       <p className="muted mt-2 text-[15px]">Become a student at {institutionName} to use this.</p>
       <Link href="/dashboard/apply" className="chip chip-primary mt-6">
-        Register as a student →
+        Book my seat →
       </Link>
     </div>
   );
