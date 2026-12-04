@@ -281,7 +281,15 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
           className="mt-10 text-center text-[12px] leading-relaxed"
           style={{ color: 'var(--ink-soft)' }}
         >
-          By continuing you agree to the Intellex terms.
+          By continuing you agree to the InTelleX{' '}
+          <Link href="/terms" className="font-semibold underline underline-offset-2">
+            terms of use
+          </Link>{' '}
+          and{' '}
+          <Link href="/privacy" className="font-semibold underline underline-offset-2">
+            privacy policy
+          </Link>
+          .
         </p>
       }
     >
