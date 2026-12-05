@@ -439,6 +439,12 @@ export async function upsertLearnerLocal(opts: {
     void ensureUniqueLearnerEmails().catch(() => {});
     const email = opts.email.trim().toLowerCase();
     const existing = await findLearnerByEmail(email);
+    if (existing && existing.lbId === opts.id) {
+      // Usual sign-in: the profile exists. Update it and reuse what we already read.
+      const lastLoginAt = new Date();
+      await col.updateOne({ lbId: opts.id }, { $set: { email, name: opts.name, lastLoginAt } });
+      return { ...existing, email, name: opts.name, lastLoginAt } as LearnerDoc;
+    }
     if (existing && existing.lbId !== opts.id) {
       await col.updateOne(
         { lbId: existing.lbId },
@@ -509,41 +515,40 @@ async function loadAccount(rawEmail: string): Promise<{
 }> {
   const email = normalizeEmail(rawEmail);
   const creds = await credentialsCol();
-  let existing = (await creds.findOne({ email })) as CredentialAccount | null;
-  if (!existing && email.includes('@')) {
-    const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    existing = (await creds.findOne({
-      email: { $regex: `^${escaped}$`, $options: 'i' },
-    })) as CredentialAccount | null;
-  }
+  const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Case-insensitive lookup runs in SQL (one round trip); prefer the exact lowercase row.
+  const credRows = email.includes('@')
+    ? ((await creds.find({ email: { $regex: `^${escaped}$`, $options: 'i' } }).toArray()) as unknown as CredentialAccount[])
+    : ((await creds.find({ email }).toArray()) as unknown as CredentialAccount[]);
+  const existing = credRows.find((r) => r.email === email) ?? credRows[0] ?? null;
   if (existing?.passwordHash) return { account: existing, timedOut: false };
 
-  // Check legacy passwordHash on learners collection if present.
-  try {
-    const db = await getDb();
-    const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const learnerWithHash = await db.collection('learners').findOne({
-      email: { $regex: `^${escaped}$`, $options: 'i' },
-      passwordHash: { $type: 'string', $ne: '' },
-    });
-    if (learnerWithHash?.passwordHash) {
-      const now = new Date();
-      const account: CredentialAccount = {
-        email,
-        passwordHash: String(learnerWithHash.passwordHash),
-        userId: String(learnerWithHash.lbId || newLocalUserId()),
-        name: String(learnerWithHash.name || email.split('@')[0]),
-        emailVerified: learnerWithHash.emailVerified ? new Date(learnerWithHash.emailVerified) : null,
-        createdAt: now,
-        updatedAt: now,
-      };
-      return { account, timedOut: false };
-    }
-  } catch {
-    /* ignore */
+  // No password in auth_credentials: check the legacy learner hash and Prisma at the same time.
+  const db = await getDb();
+  const [learnerWithHash, prismaLookup] = await Promise.all([
+    db
+      .collection('learners')
+      .findOne({
+        email: { $regex: `^${escaped}$`, $options: 'i' },
+        passwordHash: { $type: 'string', $ne: '' },
+      })
+      .catch(() => null),
+    prismaUserByEmail(email),
+  ]);
+  if (learnerWithHash?.passwordHash) {
+    const now = new Date();
+    const account: CredentialAccount = {
+      email,
+      passwordHash: String(learnerWithHash.passwordHash),
+      userId: String(learnerWithHash.lbId || newLocalUserId()),
+      name: String(learnerWithHash.name || email.split('@')[0]),
+      emailVerified: learnerWithHash.emailVerified ? new Date(learnerWithHash.emailVerified) : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    return { account, timedOut: false };
   }
 
-  const prismaLookup = await prismaUserByEmail(email);
   if (prismaLookup.user?.passwordHash) {
     const now = new Date();
     const account: CredentialAccount = {
@@ -595,11 +600,15 @@ async function findIdentity(
 ): Promise<IdentityHit | null> {
   const normalized = normalizeEmail(email);
   if (!normalized.includes('@')) return null;
-  await reconcileDuplicateLearnersForEmail(normalized).catch(() => {});
-  const account =
-    preloadedAccount !== undefined ? preloadedAccount : (await loadAccount(normalized)).account;
-  const learner = await findLearnerByEmail(normalized);
-  const prismaLookup = await prismaUserByEmail(normalized);
+  // Independent lookups run together: each is a round trip to a distant database.
+  const [, account, learner, prismaLookup] = await Promise.all([
+    reconcileDuplicateLearnersForEmail(normalized).catch(() => null),
+    preloadedAccount !== undefined
+      ? Promise.resolve(preloadedAccount)
+      : loadAccount(normalized).then((r) => r.account),
+    findLearnerByEmail(normalized),
+    prismaUserByEmail(normalized),
+  ]);
   if (!account && !learner && !prismaLookup.user) return null;
   return {
     email: normalized,
@@ -715,15 +724,17 @@ async function buildSessionForAccount(
     name: account.name || email.split('@')[0],
   });
   const canonicalId = learner.lbId || userId;
-  await persistAccount({
-    ...account,
-    email,
-    userId: canonicalId,
-    emailVerified: verifiedAt,
-    updatedAt: now,
-  }).catch(() => {});
   const pending = await pendingCol();
-  await pending.deleteOne({ email }).catch(() => {});
+  await Promise.all([
+    persistAccount({
+      ...account,
+      email,
+      userId: canonicalId,
+      emailVerified: verifiedAt,
+      updatedAt: now,
+    }).catch(() => {}),
+    pending.deleteOne({ email }).catch(() => {}),
+  ]);
 
   const sessionUser = {
     uid: canonicalId,

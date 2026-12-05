@@ -194,15 +194,13 @@ export async function findLearnerByEmail(email: string): Promise<LearnerDoc | nu
   if (!normalized.includes('@')) return null;
   try {
     const db = await getDb();
-    const exact = await db
-      .collection('learners')
-      .findOne({ email: normalized }, { projection: { _id: 0, passwordHash: 0 } });
-    if (exact) return exact as unknown as LearnerDoc;
+    // Case-insensitive match runs in SQL; prefer the row stored with the exact lowercase email.
     const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const doc = await db.collection('learners').findOne(
-      { email: { $regex: `^${escaped}$`, $options: 'i' } },
-      { projection: { _id: 0, passwordHash: 0 } },
-    );
+    const docs = await db
+      .collection('learners')
+      .find({ email: { $regex: `^${escaped}$`, $options: 'i' } }, { projection: { _id: 0, passwordHash: 0 } })
+      .toArray();
+    const doc = docs.find((d) => d.email === normalized) ?? docs[0];
     return (doc as unknown as LearnerDoc) ?? null;
   } catch {
     return null;
@@ -287,27 +285,25 @@ export async function reconcileDuplicateLearnersForEmail(email: string): Promise
   const db = await getDb();
   const col = db.collection('learners');
   const creds = db.collection('auth_credentials');
-  const [exactDocs, exactCred] = await Promise.all([
-    col.find({ email: normalized }, { projection: { lbId: 1 } }).toArray(),
+  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // One round trip: every learner with this email in any letter case, plus the credentials row.
+  const [docs, cred] = await Promise.all([
+    col
+      .find(
+        { email: { $regex: `^${escaped}$`, $options: 'i' } },
+        { projection: { lbId: 1, createdAt: 1, email: 1 } },
+      )
+      .toArray(),
     creds.findOne({ email: normalized }),
   ]);
-  if (exactDocs.length === 1 && exactDocs[0].lbId) {
-    const only = String(exactDocs[0].lbId);
-    if (!exactCred?.userId || String(exactCred.userId) === only) return only;
+  if (docs.length === 1 && docs[0].lbId && docs[0].email === normalized) {
+    const only = String(docs[0].lbId);
+    if (!cred?.userId || String(cred.userId) === only) return only;
   }
-  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const docs = await col
-    .find(
-      { email: { $regex: `^${escaped}$`, $options: 'i' } },
-      { projection: { lbId: 1, createdAt: 1, email: 1 } },
-    )
-    .toArray();
   if (docs.length === 0) {
-    const cred = await creds.findOne({ email: normalized });
     return cred?.userId ? String(cred.userId) : null;
   }
 
-  const cred = await creds.findOne({ email: normalized });
   const ids = docs.map((d) => String(d.lbId || '')).filter(Boolean);
   const oauthIds = ids.filter((id) => !isLocalCredentialId(id));
   const credId = cred?.userId ? String(cred.userId) : '';
@@ -333,7 +329,10 @@ export async function reconcileDuplicateLearnersForEmail(email: string): Promise
   }
   if (!keep) return null;
 
-  await col.updateOne({ lbId: keep }, { $set: { email: normalized } });
+  const kept = docs.find((d) => String(d.lbId) === keep);
+  if (!kept || kept.email !== normalized) {
+    await col.updateOne({ lbId: keep }, { $set: { email: normalized } });
+  }
   if (docs.length > 1) {
     await col.updateMany(
       {
