@@ -516,16 +516,13 @@ async function loadAccount(rawEmail: string): Promise<{
   const email = normalizeEmail(rawEmail);
   const creds = await credentialsCol();
   const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // Case-insensitive lookup runs in SQL (one round trip); prefer the exact lowercase row.
-  const credRows = email.includes('@')
-    ? ((await creds.find({ email: { $regex: `^${escaped}$`, $options: 'i' } }).toArray()) as unknown as CredentialAccount[])
-    : ((await creds.find({ email }).toArray()) as unknown as CredentialAccount[]);
-  const existing = credRows.find((r) => r.email === email) ?? credRows[0] ?? null;
-  if (existing?.passwordHash) return { account: existing, timedOut: false };
-
-  // No password in auth_credentials: check the legacy learner hash and Prisma at the same time.
   const db = await getDb();
-  const [learnerWithHash, prismaLookup] = await Promise.all([
+  // All three places a password can live are read in one wave (each query is a long round trip).
+  // The case-insensitive match runs in SQL; prefer the exact lowercase row.
+  const [credRows, learnerWithHash, prismaLookup] = await Promise.all([
+    (email.includes('@')
+      ? creds.find({ email: { $regex: `^${escaped}$`, $options: 'i' } }).toArray()
+      : creds.find({ email }).toArray()) as Promise<unknown> as Promise<CredentialAccount[]>,
     db
       .collection('learners')
       .findOne({
@@ -535,6 +532,8 @@ async function loadAccount(rawEmail: string): Promise<{
       .catch(() => null),
     prismaUserByEmail(email),
   ]);
+  const existing = credRows.find((r) => r.email === email) ?? credRows[0] ?? null;
+  if (existing?.passwordHash) return { account: existing, timedOut: false };
   if (learnerWithHash?.passwordHash) {
     const now = new Date();
     const account: CredentialAccount = {
@@ -707,7 +706,8 @@ async function buildSessionForAccount(
   const email = normalizeEmail(rawEmail);
   const now = new Date();
   const verifiedAt = account.emailVerified ?? null;
-  const [keptId, prismaUser] = await Promise.all([
+  // The database is far away (~0.5 s a query), so independent lookups run in one wave.
+  const [keptId, prismaUser, knownLearner] = await Promise.all([
     reconcileDuplicateLearnersForEmail(email).catch(() => null),
     syncPrismaUser({
       email,
@@ -716,25 +716,34 @@ async function buildSessionForAccount(
       emailVerified: verifiedAt,
       touchLogin: true,
     }),
+    findLearnerByEmail(email),
   ]);
   const userId = keptId || account.userId || prismaUser?.id || newLocalUserId();
-  const learner = await upsertLearnerLocal({
-    id: userId,
-    email,
-    name: account.name || email.split('@')[0],
-  });
+  const displayName = account.name || email.split('@')[0];
+  let learner: LearnerDoc;
+  if (knownLearner && knownLearner.lbId === userId) {
+    // Usual sign-in: the profile is already right; record the login without making the learner wait.
+    learner = { ...knownLearner, email, name: displayName, lastLoginAt: now } as LearnerDoc;
+    void getDb()
+      .then((db) =>
+        db.collection('learners').updateOne({ lbId: userId }, { $set: { email, name: displayName, lastLoginAt: now } }),
+      )
+      .catch((err) => console.error('record login failed:', err));
+  } else {
+    learner = await upsertLearnerLocal({ id: userId, email, name: displayName });
+  }
   const canonicalId = learner.lbId || userId;
-  const pending = await pendingCol();
-  await Promise.all([
-    persistAccount({
-      ...account,
-      email,
-      userId: canonicalId,
-      emailVerified: verifiedAt,
-      updatedAt: now,
-    }).catch(() => {}),
-    pending.deleteOne({ email }).catch(() => {}),
-  ]);
+  // Bookkeeping writes finish in the background; the session does not depend on them.
+  void persistAccount({
+    ...account,
+    email,
+    userId: canonicalId,
+    emailVerified: verifiedAt,
+    updatedAt: now,
+  }).catch((err) => console.error('persist account failed:', err));
+  void pendingCol()
+    .then((pending) => pending.deleteOne({ email }))
+    .catch(() => {});
 
   const sessionUser = {
     uid: canonicalId,
@@ -818,7 +827,11 @@ export async function startSignup(opts: {
   if (!email.includes('@')) return { error: 'Enter a valid email.', status: 400 };
   if (password.length < 8) return { error: 'Password must be at least 8 characters.', status: 400 };
 
-  const { account } = await loadAccount(email);
+  // The pending row is read alongside the account lookup, so issuing the code needs no extra read.
+  const [{ account }, pendingRow] = await Promise.all([
+    loadAccount(email),
+    pendingCol().then((col) => col.findOne({ email }) as Promise<PendingSignup | null>),
+  ]);
   if (account?.passwordHash) {
     // If the learner entered the correct password for their existing account on
     // the signup screen, sign them right in instead of showing an error.
@@ -838,39 +851,45 @@ export async function startSignup(opts: {
 
   // No account yet: keep the details as a pending signup and email a code.
   const passwordHash = await hashPassword(password);
-  const now = new Date();
-  const pending = await pendingCol();
-  await pending.updateOne(
-    { email },
-    {
-      $set: {
-        email,
-        name,
-        passwordHash,
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + SIGNUP_OTP.pendingTtlMs),
-      },
-    },
-    { upsert: true },
-  );
   // Submitting the form again within a minute reuses the code already sent.
-  return issueSignupOtp(email, true);
+  return issueSignupOtp(email, true, { name, passwordHash, row: pendingRow });
 }
 
 async function issueSignupOtp(
   email: string,
   reuseRecent = false,
+  /** From startSignup: the details to save and the pending row already read, so it is saved in one write. */
+  fresh?: { name: string; passwordHash: string; row: PendingSignup | null },
 ): Promise<{ ok: true; otpRequired: true; email: string; expiresInSec: number } | AuthError> {
   const pending = await pendingCol();
-  const row = (await pending.findOne({ email })) as PendingSignup | null;
+  const details = fresh
+    ? { email, name: fresh.name, passwordHash: fresh.passwordHash }
+    : null;
+  const row = fresh
+    ? ({ ...(fresh.row || {}), ...details } as PendingSignup)
+    : ((await pending.findOne({ email })) as PendingSignup | null);
   if (!row?.passwordHash) return { error: 'Start signup again.', status: 400 };
   const now = Date.now();
+  // Throttled or reusing a recent code: still keep the newly entered name and password.
+  const saveDetails = async () => {
+    if (!details) return;
+    await pending.updateOne(
+      { email },
+      {
+        $set: { ...details, expiresAt: new Date(now + SIGNUP_OTP.pendingTtlMs) },
+        $setOnInsert: { createdAt: new Date(now) },
+      },
+      { upsert: true },
+    );
+  };
 
   if (row.otpLockedUntil && new Date(row.otpLockedUntil).getTime() > now) {
+    await saveDetails();
     const retryAfterSec = Math.max(1, Math.ceil((new Date(row.otpLockedUntil).getTime() - now) / 1000));
     return { error: `Too many incorrect codes. Wait ${retryAfterSec} seconds, then try again.`, status: 429, retryAfterSec };
   }
   if (row.otpSentAt && now - new Date(row.otpSentAt).getTime() < SIGNUP_OTP.resendMs) {
+    await saveDetails();
     if (reuseRecent && row.otpHash && row.otpExpiresAt && new Date(row.otpExpiresAt).getTime() > now) {
       return { ok: true, otpRequired: true, email, expiresInSec: Math.ceil((new Date(row.otpExpiresAt).getTime() - now) / 1000) };
     }
@@ -880,10 +899,12 @@ async function issueSignupOtp(
 
   const code = generateOtpCode();
   const sentAt = new Date();
+  // One write: the sign-up details (when new) and the code.
   await pending.updateOne(
     { email },
     {
       $set: {
+        ...(details || {}),
         otpHash: await hashOtp(code),
         otpAttempts: 0,
         otpLockedUntil: null,
@@ -891,7 +912,9 @@ async function issueSignupOtp(
         otpExpiresAt: new Date(sentAt.getTime() + SIGNUP_OTP.ttlMs),
         expiresAt: new Date(sentAt.getTime() + SIGNUP_OTP.pendingTtlMs),
       },
+      ...(details ? { $setOnInsert: { createdAt: sentAt } } : {}),
     },
+    details ? { upsert: true } : {},
   );
 
   try {
