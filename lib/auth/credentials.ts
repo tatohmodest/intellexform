@@ -10,6 +10,7 @@
 import { createHash, randomBytes } from 'crypto';
 import { getDb } from '@/lib/repo';
 import { prisma } from '@/lib/db/prisma';
+import { timedQuery } from '@/lib/db/queryStats';
 import {
   generateOtpCode,
   hashOtp,
@@ -334,21 +335,23 @@ async function prismaUserByEmail(email: string): Promise<{
 }> {
   if (!isPrismaConfigured()) return { user: null, timedOut: false };
   try {
-    const user = await withTimeout(
-      prisma.user.findUnique({
-        where: { email },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          passwordHash: true,
-          emailVerified: true,
-          image: true,
-          loopingBinaryId: true,
-        },
-      }),
-      PRISMA_MS,
-      'prisma',
+    const user = await timedQuery('prisma.user', () =>
+      withTimeout(
+        prisma.user.findUnique({
+          where: { email },
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            passwordHash: true,
+            emailVerified: true,
+            image: true,
+            loopingBinaryId: true,
+          },
+        }),
+        PRISMA_MS,
+        'prisma',
+      ),
     );
     return { user, timedOut: false };
   } catch (err) {

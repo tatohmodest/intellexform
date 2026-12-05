@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { serverTiming, withQueryStats } from '@/lib/db/queryStats';
 import { beginLogin } from '@/lib/auth/credentials';
 import { resolveAuthNext } from '@/lib/auth/resolveAuthNext';
 import { writeSessionCookie } from '@/lib/auth/session';
@@ -24,6 +25,12 @@ export async function GET(req: NextRequest) {
  * Verifies the password and signs the learner in immediately.
  */
 export async function POST(req: NextRequest) {
+  const { result: res, stats, totalMs } = await withQueryStats(() => handlePost(req));
+  res.headers.set('Server-Timing', serverTiming(stats, totalMs));
+  return res;
+}
+
+async function handlePost(req: NextRequest): Promise<NextResponse> {
   let body: { email?: string; password?: string; next?: string; campus?: string };
   try {
     body = await req.json();

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { serverTiming, withQueryStats } from '@/lib/db/queryStats';
 import { startSignup } from '@/lib/auth/credentials';
 import { emailOrigin } from '@/lib/auth/origin';
 import { resolveAuthNext } from '@/lib/auth/resolveAuthNext';
@@ -13,6 +14,12 @@ export const dynamic = 'force-dynamic';
  * confirmed at /api/auth/signup/verify. (Existing accounts with the right password sign in.)
  */
 export async function POST(req: NextRequest) {
+  const { result: res, stats, totalMs } = await withQueryStats(() => handlePost(req));
+  res.headers.set('Server-Timing', serverTiming(stats, totalMs));
+  return res;
+}
+
+async function handlePost(req: NextRequest): Promise<NextResponse> {
   let body: { name?: string; email?: string; password?: string; next?: string; campus?: string };
   try {
     body = await req.json();

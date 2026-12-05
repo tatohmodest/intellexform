@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { timedQuery } from '@/lib/db/queryStats';
 
 type Doc = Record<string, any>;
 export type Filter<T = Doc> = Record<string, any> & Partial<Record<keyof T, any>>;
@@ -512,9 +513,11 @@ class DocumentCollection {
   private async rows(filter: Filter = {}): Promise<Doc[]> {
     const values: unknown[] = [this.name];
     const where = compileFilterSql(filter, values);
-    const records = await prisma.$queryRawUnsafe<Stored[]>(
-      `SELECT id, payload FROM app_documents WHERE collection = $1 AND ${where}`,
-      ...values,
+    const records = await timedQuery(`find:${this.name}`, () =>
+      prisma.$queryRawUnsafe<Stored[]>(
+        `SELECT id, payload FROM app_documents WHERE collection = $1 AND ${where}`,
+        ...values,
+      ),
     );
     return records.map(({ id, payload }) => {
       const document = payload as Doc;
