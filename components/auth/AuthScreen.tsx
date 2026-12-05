@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, Mail } from 'lucide-react';
 import AuthChrome, { AuthAlert, AuthSubmit } from '@/components/auth/AuthChrome';
 import { useT } from '@/components/i18n/I18nRoot';
+import { timeoutSignal } from '@/lib/timeoutSignal';
 
 function withParams(path: string, next: string, campus: string | null) {
   const q = new URLSearchParams();
@@ -16,10 +17,8 @@ function withParams(path: string, next: string, campus: string | null) {
 }
 
 function timedOut(err: unknown) {
-  return (
-    (err instanceof DOMException && err.name === 'AbortError') ||
-    (err instanceof Error && err.name === 'TimeoutError')
-  );
+  const name = (err as { name?: string } | null)?.name;
+  return name === 'AbortError' || name === 'TimeoutError';
 }
 
 /**
@@ -84,7 +83,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(isSignup ? 30_000 : 20_000),
+          signal: timeoutSignal(isSignup ? 30_000 : 20_000),
         });
       let res: Response;
       try {
@@ -158,7 +157,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code: otp, next, campus: campus || undefined }),
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(30_000),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
@@ -194,7 +193,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(30_000),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
@@ -218,7 +217,7 @@ export default function AuthScreen({ mode }: { mode: 'login' | 'signup' }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(30_000),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;

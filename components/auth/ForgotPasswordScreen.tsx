@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import AuthChrome, { AuthAlert, AuthSubmit } from '@/components/auth/AuthChrome';
+import { timeoutSignal } from '@/lib/timeoutSignal';
 
 function withParams(path: string, next: string, campus: string | null) {
   const q = new URLSearchParams();
@@ -34,7 +35,7 @@ export default function ForgotPasswordScreen() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(30_000),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };

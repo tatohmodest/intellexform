@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AuthChrome, { AuthAlert, AuthSubmit } from '@/components/auth/AuthChrome';
+import { timeoutSignal } from '@/lib/timeoutSignal';
 
 export default function ResetPasswordScreen({
   token,
@@ -38,7 +39,7 @@ export default function ResetPasswordScreen({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password }),
-        signal: AbortSignal.timeout(30_000),
+        signal: timeoutSignal(30_000),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
