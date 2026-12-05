@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, MessageCircle, PartyPopper } from 'lucide-react';
-import { FieldLabel, PillOption, RadioOption, StepCard, StepHeading, StepNav, TextInput } from '@/components/forms/StepForm';
+import { CalendarDays, Lock, MessageCircle, Minus, Plus } from 'lucide-react';
+import { RadioOption, StepCard, StepHeading, StepNav } from '@/components/forms/StepForm';
+import DirectPayForm from '@/components/payments/DirectPayForm';
 import { useT } from '@/components/i18n/I18nRoot';
-import { buildWhatsappLink, contactMessage } from '@/lib/whatsapp';
+import { buildWhatsappLink } from '@/lib/whatsapp';
+import { monthChoices, quoteTuition, type TuitionPlan } from '@/lib/tuition';
 
 export type EnrolProgramme = {
   id: string;
@@ -22,238 +24,237 @@ export type EnrolProgramme = {
   canRegisterOnly?: boolean;
 };
 
-const LEVELS = ['Complete beginner', 'I know some basics', 'I already build things'];
-const STARTS = ['Next available cohort', 'Within a month', 'I am just exploring'];
-const TOTAL = 5;
+type Choice = 'full' | 'monthly' | 'register';
 
 const money = (xaf: number) => new Intl.NumberFormat('en-US').format(xaf);
 
-export default function EnrolWizard({ programme: p }: { programme: EnrolProgramme }) {
+/**
+ * Enrol and pay on the spot: choose the whole programme, a number of months, or registration only,
+ * sign in (or create an account) if needed, then pay with MTN MoMo or Orange Money.
+ * After payment the learner lands on their receipt and student card.
+ */
+export default function EnrolWizard({
+  programme: p,
+  signedIn,
+  isStudent,
+  cohortLabel,
+  initial,
+}: {
+  programme: EnrolProgramme;
+  signedIn: boolean;
+  isStudent: boolean;
+  cohortLabel: string;
+  initial?: { choice?: string; months?: string; pay?: string };
+}) {
   const router = useRouter();
   const t = useT();
-  const months = parseInt(p.duration, 10);
-  const monthlyTotal = p.monthlyXAF && p.duration.includes('month') ? p.monthlyXAF * months : null;
-  const saving = monthlyTotal && monthlyTotal > p.priceXAF ? monthlyTotal - p.priceXAF : 0;
+  const months = monthChoices(p);
+  const canMonthly = months.length > 0;
+  const canRegister = Boolean(p.canRegisterOnly && p.registrationFee > 0 && !isStudent);
 
-  const [step, setStep] = useState(0);
-  const [plan, setPlan] = useState<'full' | 'monthly' | 'register'>('full');
-  const [level, setLevel] = useState('');
-  const [start, setStart] = useState('');
-  const [name, setName] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [email, setEmail] = useState('');
-  const [sending, setSending] = useState(false);
-  const [done, setDone] = useState<{ whatsappUrl: string; saved: boolean } | null>(null);
+  const [choice, setChoice] = useState<Choice>(() => {
+    const c = initial?.choice;
+    if (c === 'monthly' && canMonthly) return 'monthly';
+    if (c === 'register' && canRegister) return 'register';
+    return 'full';
+  });
+  const [count, setCount] = useState(() => {
+    const n = Number(initial?.months);
+    return months.includes(n) ? n : Math.min(2, months[months.length - 1] || 1);
+  });
+  const [step, setStep] = useState(() => (signedIn && initial?.pay === '1' ? 1 : 0));
 
-  const planLabel =
-    plan === 'monthly' && p.monthlyXAF
-      ? `Monthly: ${money(p.monthlyXAF)} XAF/month${monthlyTotal ? ` x ${months}` : ''}`
-      : `Full payment: ${money(p.priceXAF)} XAF`;
-  const digits = whatsapp.replace(/\D/g, '');
-  const canNext =
-    step === 0 ? true : step === 1 ? Boolean(level) : step === 2 ? Boolean(start) : step === 3 ? name.trim().length >= 2 && digits.length >= 8 : true;
+  const plan: TuitionPlan = choice === 'monthly' ? count : 'full';
+  const quote = useMemo(() => quoteTuition(p, plan, !isStudent), [p, plan, isStudent]);
+  const totalMonths = months.length + 1;
+  const saving = p.monthlyXAF && totalMonths > 1 ? p.monthlyXAF * totalMonths - p.priceXAF : 0;
+  const payXAF = choice === 'register' ? p.registrationFee : quote.totalXAF;
 
-  async function submit() {
-    setSending(true);
-    const payload = {
-      contactType: 'learner' as const,
-      fullName: name.trim(),
-      whatsapp: whatsapp.trim(),
-      email: email.trim(),
-      field: `Enrol: ${p.title}`,
-      plan: planLabel,
-      message: `Level: ${level} · Start: ${start} · Registration fee: ${money(p.registrationFee)} XAF`,
-    };
-    const fallbackUrl = buildWhatsappLink(contactMessage(payload));
-    try {
-      const res = await fetch('/api/requests', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      setDone({ whatsappUrl: res.ok && data.whatsappUrl ? data.whatsappUrl : fallbackUrl, saved: res.ok });
-    } catch {
-      // Never dead-end an enrolment: WhatsApp carries the same details.
-      setDone({ whatsappUrl: fallbackUrl, saved: false });
-    } finally {
-      setSending(false);
-    }
-  }
-
-  const close = () => router.push(`/programmes/${p.id}`);
-  const registerOnly = plan === 'register' && p.canRegisterOnly;
-  const next = () => {
-    // Registration only: pay the fee now in the dashboard, tuition later in School fees.
-    if (step === 0 && registerOnly) return router.push(`/dashboard/apply?programme=${p.id}`);
-    return step === TOTAL - 1 ? submit() : setStep((s) => s + 1);
+  const enrolPath = (pay: boolean) => {
+    const q = new URLSearchParams({ choice });
+    if (choice === 'monthly') q.set('months', String(count));
+    if (pay) q.set('pay', '1');
+    return `/programmes/${p.id}/enrol?${q.toString()}`;
   };
-  const back = step > 0 ? () => setStep((s) => s - 1) : undefined;
-  const label = (n: number) => `${t('Step')} ${String(n + 1).padStart(2, '0')}`;
+  const signupHref = `/signup?next=${encodeURIComponent(enrolPath(true))}`;
+  const loginHref = `/login?next=${encodeURIComponent(enrolPath(true))}`;
 
-  if (done) {
-    return (
-      <StepCard step={TOTAL} total={TOTAL} onClose={close}>
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--pastel-mint)] text-[var(--green-deep)]">
-            <PartyPopper size={30} />
-          </span>
-          <h2 className="mt-6 text-[28px] font-bold text-[var(--navy)]">
-            {t('You are almost in,')} {name.split(' ')[0]}!
-          </h2>
-          <p className="mt-3 max-w-[400px] text-[15px] leading-relaxed text-[#8a909a]">
-            {done.saved
-              ? t('We have your enrolment request. Send it on WhatsApp and we will confirm your cohort, schedule and payment.')
-              : t('Send your enrolment on WhatsApp and we will confirm your cohort, schedule and payment.')}
-          </p>
-          <a
-            href={done.whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-[var(--green)] px-7 py-3.5 text-[16px] font-semibold text-white hover:bg-[var(--green-deep)]"
-          >
-            <MessageCircle size={18} /> {t('Continue on WhatsApp')}
-          </a>
-          <Link href="/programmes" className="mt-4 text-[14px] font-medium text-[var(--navy)]/70 hover:text-[var(--navy)]">
-            {t('Browse other programmes')}
-          </Link>
-        </div>
-      </StepCard>
-    );
-  }
+  const next = () => {
+    if (!signedIn) return router.push(signupHref);
+    setStep(1);
+  };
+
+  const whatsapp = buildWhatsappLink(`Hello InTelleX, I have a question about ${p.title}.`);
 
   return (
-    <StepCard step={step} total={TOTAL} onClose={close}>
-      {step === 0 && (
+    <StepCard step={step} total={2} onClose={() => router.push(`/programmes/${p.id}`)}>
+      {step === 0 ? (
         <>
-          <StepHeading label={label(0)} title={t('How would you like to pay?')} hint={t('Choose what suits you. You can talk it through with us before paying.')} />
+          <StepHeading
+            label={`${t('Step')} 01`}
+            title={t('How would you like to pay?')}
+            hint={`${t('Classes start')} ${cohortLabel}. ${t('Pay with MTN MoMo or Orange Money.')}`}
+          />
           <div role="radiogroup" className="flex flex-col gap-1">
             <RadioOption
               label={t('Pay in full')}
-              hint={saving ? `${t('Save')} ${money(saving)} XAF` : t('One payment, nothing more to think about')}
+              hint={saving > 0 ? `${t('Save')} ${money(saving)} XAF` : t('One payment, nothing more to think about')}
               aside={<span className="text-[15px] font-bold text-[var(--navy)]">{money(p.priceXAF)} XAF</span>}
-              selected={plan === 'full'}
-              onClick={() => setPlan('full')}
+              selected={choice === 'full'}
+              onClick={() => setChoice('full')}
             />
-            {p.monthlyXAF ? (
+            {canMonthly ? (
               <RadioOption
-                label={t('Pay monthly')}
-                hint={monthlyTotal ? `${months} ${t('monthly payments')}` : t('Spread the cost')}
+                label={t('Pay by the month')}
+                hint={t('Choose how many months you pay now')}
                 aside={
                   <span className="text-[15px] font-bold text-[var(--navy)]">
-                    {money(p.monthlyXAF)} <span className="text-[12px] font-medium">XAF{t('/mo')}</span>
+                    {money(p.monthlyXAF!)} <span className="text-[12px] font-medium">XAF{t('/mo')}</span>
                   </span>
                 }
-                selected={plan === 'monthly'}
-                onClick={() => setPlan('monthly')}
+                selected={choice === 'monthly'}
+                onClick={() => setChoice('monthly')}
               />
             ) : null}
-            {p.canRegisterOnly && p.registrationFee > 0 ? (
+            {choice === 'monthly' && canMonthly ? (
+              <div className="mb-2 ml-1 mt-1 flex items-center justify-between gap-3 rounded-2xl bg-[#f6f7f9] px-4 py-3">
+                <span className="text-[14px] font-semibold text-[var(--navy)]">{t('Months to pay now')}</span>
+                <span className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={t('Fewer months')}
+                    disabled={count <= months[0]}
+                    onClick={() => setCount((c) => Math.max(months[0], c - 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfe3e8] bg-white disabled:opacity-40"
+                  >
+                    <Minus size={15} />
+                  </button>
+                  <span className="w-[86px] text-center text-[15px] font-bold text-[var(--navy)]">
+                    {count} {count === 1 ? t('month') : t('months')}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={t('More months')}
+                    disabled={count >= months[months.length - 1]}
+                    onClick={() => setCount((c) => Math.min(months[months.length - 1], c + 1))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dfe3e8] bg-white disabled:opacity-40"
+                  >
+                    <Plus size={15} />
+                  </button>
+                </span>
+              </div>
+            ) : null}
+            {canRegister ? (
               <RadioOption
                 label={t('Register only for now')}
                 hint={t('Book your seat and get your student ID. Pay tuition later, monthly or in full.')}
                 aside={<span className="text-[15px] font-bold text-[var(--navy)]">{money(p.registrationFee)} XAF</span>}
-                selected={plan === 'register'}
-                onClick={() => setPlan('register')}
+                selected={choice === 'register'}
+                onClick={() => setChoice('register')}
               />
             ) : null}
           </div>
-          <p className="mt-5 text-[13.5px] text-[#8a909a]">
-            {registerOnly
-              ? `${t('You pay')} ${money(p.registrationFee)} XAF ${t('now with MTN MoMo or Orange Money. Tuition shows in School fees when you are ready.')}`
-              : `${t('Registration fee')}: ${money(p.registrationFee)} XAF · MTN MoMo · Orange Money`}
-          </p>
-        </>
-      )}
 
-      {step === 1 && (
-        <>
-          <StepHeading label={label(1)} title={t('Where are you starting from?')} hint={t('So your instructor knows how to pace the first weeks.')} />
-          <div className="flex flex-wrap gap-2.5">
-            {LEVELS.map((l) => (
-              <PillOption key={l} label={t(l)} selected={level === l} onClick={() => setLevel(l)} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <StepHeading label={label(2)} title={t('When would you like to start?')} />
-          <div className="flex flex-wrap gap-2.5">
-            {STARTS.map((s) => (
-              <PillOption key={s} label={t(s)} selected={start === s} onClick={() => setStart(s)} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {step === 3 && (
-        <>
-          <StepHeading label={label(3)} title={t('How can we reach you?')} hint={t('We confirm your place on WhatsApp.')} />
-          <div className="flex flex-col gap-5">
-            <div>
-              <FieldLabel>{t('Full name')}</FieldLabel>
-              <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('e.g. Marie Ngala')} autoComplete="name" />
-            </div>
-            <div>
-              <FieldLabel>{t('WhatsApp number')}</FieldLabel>
-              <TextInput type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="6XX XXX XXX" autoComplete="tel" />
-            </div>
-            <div>
-              <FieldLabel>{t('Email (optional)')}</FieldLabel>
-              <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
+          <div className="mt-5 rounded-2xl border border-[#e7e9ec] px-4 py-3 text-[14px]">
+            {choice === 'register' ? (
+              <Row k={t('Registration fee')} v={`${money(p.registrationFee)} XAF`} />
+            ) : (
+              <>
+                <Row k={`${t('Tuition')} · ${t(quote.label)}`} v={`${money(quote.tuitionXAF)} XAF`} />
+                {quote.registrationXAF ? <Row k={t('Registration fee (once)')} v={`${money(quote.registrationXAF)} XAF`} /> : null}
+              </>
+            )}
+            <div className="mt-2 flex justify-between border-t border-[#eef0f2] pt-2 text-[15.5px] font-bold text-[var(--navy)]">
+              <span>{t('You pay today')}</span>
+              <span>{money(payXAF)} XAF</span>
             </div>
           </div>
-        </>
-      )}
 
-      {step === 4 && (
+          {!signedIn ? (
+            <p className="mt-4 flex items-start gap-2 text-[13px] text-[#8a909a]">
+              <Lock size={14} className="mt-0.5 shrink-0" />
+              <span>
+                {t('Next, create your free account (or')}{' '}
+                <Link href={loginHref} className="font-semibold text-[var(--green-deep)] underline underline-offset-2">
+                  {t('sign in')}
+                </Link>
+                {t('). You come straight back here to pay.')}
+              </span>
+            </p>
+          ) : null}
+
+          <StepNav onNext={next} nextLabel={signedIn ? t('Continue to payment') : t('Create account and pay')} backLabel={t('Back')} />
+        </>
+      ) : (
         <>
-          <StepHeading label={label(4)} title={t('Ready to send?')} hint={t('Check your enrolment details.')} />
-          <div className="rounded-3xl bg-[#f6f7f9] p-5">
+          <StepHeading
+            label={`${t('Step')} 02`}
+            title={t('Pay with mobile money')}
+            hint={t('We send a prompt to your phone. Approve it and your place is confirmed on this page.')}
+          />
+          <div className="mb-5 rounded-3xl bg-[#f6f7f9] p-5">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.logoUrl} alt="" className="h-6 w-6 object-contain" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[16px] font-bold text-[var(--navy)]">{t(p.title)}</div>
-                <div className="text-[13px] text-[#8a909a]">
-                  {t(p.duration)} · {t(p.level)}
+                <div className="flex items-center gap-1 text-[13px] text-[#8a909a]">
+                  <CalendarDays size={13} /> {t('Classes start')} {cohortLabel}
                 </div>
               </div>
             </div>
-            <dl className="mt-5 grid gap-3 text-[14.5px]">
-              {[
-                [t('Payment'), plan === 'monthly' && p.monthlyXAF ? `${money(p.monthlyXAF)} XAF${t('/mo')}` : `${money(p.priceXAF)} XAF`],
-                [t('Level'), t(level)],
-                [t('Start'), t(start)],
-                [t('Name'), name],
-                ['WhatsApp', whatsapp],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4">
-                  <dt className="text-[#8a909a]">{k}</dt>
-                  <dd className="text-right font-semibold text-[var(--navy)]">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="mt-4 text-[14px]">
+              {choice === 'register' ? (
+                <Row k={t('Registration fee')} v={`${money(p.registrationFee)} XAF`} />
+              ) : (
+                <>
+                  <Row k={`${t('Tuition')} · ${t(quote.label)}`} v={`${money(quote.tuitionXAF)} XAF`} />
+                  {quote.registrationXAF ? <Row k={t('Registration fee (once)')} v={`${money(quote.registrationXAF)} XAF`} /> : null}
+                </>
+              )}
+              <div className="mt-2 flex justify-between border-t border-[#e7e9ec] pt-2 text-[15.5px] font-bold text-[var(--navy)]">
+                <span>{t('Total')}</span>
+                <span>{money(payXAF)} XAF</span>
+              </div>
+            </div>
           </div>
-          <p className="mt-4 flex items-center gap-2 text-[13px] text-[#8a909a]">
-            <Check size={14} className="text-[var(--green-deep)]" /> {t('Nothing is charged now. We confirm everything with you first.')}
-          </p>
+
+          <DirectPayForm
+            key={`${choice}-${count}`}
+            amountXAF={payXAF}
+            label={t('Pay')}
+            loginHref={loginHref}
+            extraBody={
+              choice === 'register'
+                ? { kind: 'student_registration', programmeId: p.id }
+                : { kind: 'programme_tuition', programmeId: p.id, plan }
+            }
+            onPaid={(data) => {
+              if (data.continueHref) router.push(data.continueHref);
+            }}
+          />
+
+          <div className="mt-6 flex items-center justify-between gap-3 text-[13.5px]">
+            <button type="button" onClick={() => setStep(0)} className="font-semibold text-[var(--navy)]/70 hover:text-[var(--navy)]">
+              ← {t('Change plan')}
+            </button>
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-[var(--green-deep)]">
+              <MessageCircle size={15} /> {t('Questions? WhatsApp us')}
+            </a>
+          </div>
         </>
       )}
-
-      <StepNav
-        onBack={back}
-        onNext={next}
-        disabled={!canNext}
-        loading={sending}
-        final={step === TOTAL - 1}
-        nextLabel={step === TOTAL - 1 ? t('Send enrolment') : step === 0 && registerOnly ? t('Pay registration') : t('Next')}
-        backLabel={t('Back')}
-      />
     </StepCard>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex justify-between gap-4 py-0.5">
+      <span className="text-[#6b7280]">{k}</span>
+      <span className="text-right font-semibold text-[var(--navy)]">{v}</span>
+    </div>
   );
 }

@@ -18,6 +18,7 @@ export type Receipt = {
 
 const KIND_LABEL: Record<string, string> = {
   student_registration: 'Student registration',
+  programme_tuition: 'Programme tuition',
   cert_subscription: 'Student membership',
   teacher_course: 'Course',
   session_booking: 'Mentorship session',

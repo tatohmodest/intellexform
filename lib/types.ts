@@ -114,7 +114,13 @@ export interface ContactRequest {
 }
 
 /** What the student is buying through PayUnit. */
-export type OrderKind = 'catalogue' | 'teacher_course' | 'session_booking' | 'cert_subscription' | 'student_registration';
+export type OrderKind =
+  | 'catalogue'
+  | 'teacher_course'
+  | 'session_booking'
+  | 'cert_subscription'
+  | 'student_registration'
+  | 'programme_tuition';
 
 /**
  * A purchase order created from a checkout flow. Stored in the `orders`
@@ -160,6 +166,14 @@ export interface Order {
   operator?: 'MTN' | 'ORANGE';
   /** Programme booked (kind === student_registration). */
   programmeId?: string;
+  /** Programme tuition (kind === programme_tuition): 'full' or the number of months paid. */
+  tuitionPlan?: 'full' | number;
+  /** Part of amountXAF that is the registration fee (first payment only). */
+  registrationXAF?: number;
+  /** Part of amountXAF that is tuition. */
+  tuitionXAF?: number;
+  /** Cost of the whole programme on the chosen plan (sets the School fees total). */
+  planTotalXAF?: number;
   /** Cert subscription plan (kind === cert_subscription). */
   certPlan?: 'monthly' | 'yearly';
 }

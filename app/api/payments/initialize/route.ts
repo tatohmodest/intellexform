@@ -421,6 +421,72 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // ── Programme tuition: whole programme or N months (+ registration on the first payment) ──
+    if (kind === 'programme_tuition') {
+      const { parsePlan, quoteTuition } = await import('@/lib/tuition');
+      const programme = getProgramById(String(body.programmeId || ''));
+      if (!programme) {
+        return NextResponse.json({ error: 'Choose a programme.' }, { status: 400 });
+      }
+      const plan = parsePlan(body.plan, programme);
+      if (plan === null) {
+        return NextResponse.json({ error: 'Choose how many months to pay.' }, { status: 400 });
+      }
+      const student = await isOfficialStudent(session.uid);
+      const quote = quoteTuition(programme, plan, !student);
+      if (quote.totalXAF <= 0) {
+        return NextResponse.json({ error: 'No price is set for this programme.' }, { status: 400 });
+      }
+      const productName = `${programme.title} · ${quote.label}${quote.registrationXAF ? ' + registration' : ''}`;
+
+      await createOrder({
+        fullName,
+        whatsapp,
+        email,
+        phone: contact.phone,
+        courseId: `tuition-${programme.id}`,
+        courseSlug: programme.id,
+        courseName: productName,
+        amountXAF: quote.totalXAF,
+        paymentMethod: 'PayUnit',
+        operator,
+        gateway,
+        transactionId,
+        status: 'pending',
+        createdAt: new Date(),
+        paidAt: null,
+        kind: 'programme_tuition',
+        userId: session.uid,
+        productId: programme.id,
+        programmeId: programme.id,
+        tuitionPlan: quote.plan,
+        registrationXAF: quote.registrationXAF,
+        tuitionXAF: quote.tuitionXAF,
+        planTotalXAF: quote.planTotalXAF,
+        fulfilled: false,
+      });
+
+      const pay = await startDirectPay({
+        useLive,
+        callbackBase,
+        origin,
+        transactionId,
+        amount: quote.totalXAF,
+        description: productName,
+        phone: contact.phone,
+        operator,
+      });
+      if (!pay.ok) {
+        await updateOrderStatus(transactionId, 'failed').catch(() => {});
+        return NextResponse.json({ error: pay.error }, { status: 502 });
+      }
+
+      return NextResponse.json(
+        { success: true, transactionId, direct: true, mock: pay.mock, message: pay.message, amountXAF: quote.totalXAF },
+        { status: 201 },
+      );
+    }
+
     return NextResponse.json({ error: 'Unknown payment kind' }, { status: 400 });
   } catch (error) {
     console.error('Payment initialize error:', error);

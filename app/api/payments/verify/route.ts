@@ -70,8 +70,10 @@ export async function POST(req: NextRequest) {
           ? '/dashboard/mentorship'
           : kind === 'cert_subscription'
             ? '/dashboard/courses'
-            : kind === 'student_registration'
+            : kind === 'student_registration' || (kind === 'programme_tuition' && (order.registrationXAF ?? 0) > 0)
               ? `/dashboard/receipts/${transactionId}?welcome=1`
+              : kind === 'programme_tuition'
+                ? `/dashboard/receipts/${transactionId}`
               : '/courses';
 
     return NextResponse.json({

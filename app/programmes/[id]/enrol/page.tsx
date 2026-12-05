@@ -7,11 +7,13 @@ import LanguageSwitch from '@/components/i18n/LanguageSwitch';
 import EnrolWizard from '@/components/programmes/EnrolWizard';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { translateUiText } from '@/lib/i18n/translate';
-import { PROGRAMMES, getProgramme } from '@/lib/programmes';
+import { getProgramme } from '@/lib/programmes';
+import { getSessionUser } from '@/lib/auth/getUser';
+import { isOfficialStudent } from '@/lib/learn/studentAccess';
+import { NEXT_COHORT } from '@/lib/programmeCovers';
 
-export function generateStaticParams() {
-  return PROGRAMMES.map((p) => ({ id: p.id }));
-}
+// Depends on who is signed in (pay now vs create an account first).
+export const dynamic = 'force-dynamic';
 
 export function generateMetadata({ params }: { params: { id: string } }): Metadata {
   const p = getProgramme(params.id);
@@ -21,9 +23,17 @@ export function generateMetadata({ params }: { params: { id: string } }): Metada
   return { title: locale === 'fr' ? `S’inscrire : ${title} - InTelleX` : `Enrol: ${title} - InTelleX`, robots: { index: false } };
 }
 
-export default function EnrolPage({ params }: { params: { id: string } }) {
+export default async function EnrolPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams: { choice?: string; months?: string; pay?: string };
+}) {
   const p = getProgramme(params.id);
   if (!p) notFound();
+  const session = getSessionUser();
+  const isStudent = session ? await isOfficialStudent(session.uid) : false;
 
   return (
     <div className="site relative min-h-dvh overflow-hidden bg-[#e3e6da]">
@@ -62,6 +72,10 @@ export default function EnrolPage({ params }: { params: { id: string } }) {
             categoryLabel: p.categoryLabel,
             canRegisterOnly: !p.short && p.registrationFee > 0,
           }}
+          signedIn={Boolean(session)}
+          isStudent={isStudent}
+          cohortLabel={NEXT_COHORT.label}
+          initial={searchParams}
         />
       </main>
     </div>

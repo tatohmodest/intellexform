@@ -151,38 +151,15 @@ export async function fulfillPaidOrder(transactionId: string): Promise<Order | n
     }
 
     if (kind === 'student_registration' && order.userId) {
-      const { getProgramById } = await import('@/lib/programs');
-      const { activateStudentMembership } = await import('@/lib/learn/studentAccess');
-      const { NEXT_COHORT } = await import('@/lib/programmeCovers');
-      const programme = getProgramById(String(order.programmeId || order.productId || ''));
-      const membership = await activateStudentMembership({
-        userId: order.userId,
-        program: programme?.title || order.courseName.replace(/^Registration · /, ''),
-        name: order.fullName,
-        email: order.email || null,
-        status: 'active',
-      });
-      const { getDb } = await import('@/lib/repo');
-      const db = await getDb();
-      await db.collection('student_records').updateOne(
-        { userId: order.userId },
-        { $set: { cohort: NEXT_COHORT.label, programmeId: programme?.id || '', registrationTx: transactionId } },
-      );
-      try {
-        const { createNotification } = await import('@/lib/learn/notifications');
-        await createNotification({
-          userId: order.userId,
-          title: 'Your seat is booked. Welcome to InTelleX!',
-          body: `You are now a student${membership.matricule ? ` (${membership.matricule})` : ''} in ${
-            programme?.title || 'your programme'
-          }. Classes start ${NEXT_COHORT.label}. Your receipt is ready.`,
-          href: `/dashboard/receipts/${transactionId}`,
-          kind: 'system',
-          data: { transactionId },
-        });
-      } catch (err) {
-        console.error('fulfill student_registration notify failed:', err);
+      await admitStudent(order, transactionId);
+    }
+
+    if (kind === 'programme_tuition' && order.userId) {
+      const { isOfficialStudent } = await import('@/lib/learn/studentAccess');
+      if ((order.registrationXAF ?? 0) > 0 || !(await isOfficialStudent(order.userId))) {
+        await admitStudent(order, transactionId, { silent: true });
       }
+      await recordOnlineTuition(order, transactionId);
     }
   } catch (err) {
     console.error('fulfillPaidOrder failed:', err);
@@ -214,4 +191,121 @@ export async function markPaidAndFulfill(
     return fulfillPaidOrder(transactionId);
   }
   return getOrderByTransaction(transactionId);
+}
+
+/** Make the payer a student of the programme: student ID, cohort, and a welcome notification. */
+async function admitStudent(order: Order, transactionId: string, opts: { silent?: boolean } = {}) {
+  if (!order.userId) return;
+  const { getProgramById } = await import('@/lib/programs');
+  const { activateStudentMembership } = await import('@/lib/learn/studentAccess');
+  const { NEXT_COHORT } = await import('@/lib/programmeCovers');
+  const programme = getProgramById(String(order.programmeId || order.productId || ''));
+  const membership = await activateStudentMembership({
+    userId: order.userId,
+    program: programme?.title || order.courseName.replace(/^Registration · /, ''),
+    name: order.fullName,
+    email: order.email || null,
+    status: 'active',
+  });
+  const { getDb } = await import('@/lib/repo');
+  const db = await getDb();
+  await db.collection('student_records').updateOne(
+    { userId: order.userId },
+    { $set: { cohort: NEXT_COHORT.label, programmeId: programme?.id || '', registrationTx: transactionId } },
+  );
+  if (opts.silent) return;
+  try {
+    const { createNotification } = await import('@/lib/learn/notifications');
+    await createNotification({
+      userId: order.userId,
+      title: 'Your seat is booked. Welcome to InTelleX!',
+      body: `You are now a student${membership.matricule ? ` (${membership.matricule})` : ''} in ${
+        programme?.title || 'your programme'
+      }. Classes start ${NEXT_COHORT.label}. Your receipt is ready.`,
+      href: `/dashboard/receipts/${transactionId}`,
+      kind: 'system',
+      data: { transactionId },
+    });
+  } catch (err) {
+    console.error('fulfill admitStudent notify failed:', err);
+  }
+}
+
+/**
+ * Put an online tuition payment into School fees: one tuition charge per programme (the whole plan),
+ * and a payment against it with the receipt. Safe to run twice for the same transaction.
+ */
+async function recordOnlineTuition(order: Order, transactionId: string) {
+  if (!order.userId) return;
+  const tuitionXAF = Math.max(0, order.tuitionXAF ?? order.amountXAF - (order.registrationXAF ?? 0));
+  if (tuitionXAF <= 0) return;
+  const { getDb } = await import('@/lib/repo');
+  const { getProgramById } = await import('@/lib/programs');
+  const { NEXT_COHORT } = await import('@/lib/programmeCovers');
+  const db = await getDb();
+  const payments = db.collection('fee_payments');
+  if (await payments.findOne({ reference: transactionId })) return;
+
+  const programmeId = String(order.programmeId || order.productId || '');
+  const programme = getProgramById(programmeId);
+  const title = `Tuition · ${programme?.title || order.courseName}`;
+  const now = new Date();
+  const charges = db.collection('fee_charges');
+  let charge = await charges.findOne({ studentUserId: order.userId, programmeId, feeKind: 'tuition' });
+  if (!charge) {
+    const planTotal = Math.max(order.planTotalXAF ?? 0, tuitionXAF);
+    const ins = await charges.insertOne({
+      studentUserId: order.userId,
+      structureId: null,
+      title,
+      amountXAF: planTotal,
+      paidXAF: 0,
+      status: 'open',
+      programmeId,
+      feeKind: 'tuition',
+      courseId: null,
+      createdBy: 'online-payment',
+      createdAt: now,
+    });
+    charge = await charges.findOne({ _id: ins.insertedId });
+  }
+  if (!charge) return;
+
+  const paidXAF = Number(charge.paidXAF || 0) + tuitionXAF;
+  // Paying more than the plan (e.g. monthly first, then the rest) raises the total rather than losing money.
+  const amountXAF = Math.max(Number(charge.amountXAF || 0), paidXAF);
+  const status = paidXAF >= amountXAF ? 'paid' : 'partial';
+  await charges.updateOne({ _id: charge._id }, { $set: { paidXAF, amountXAF, status, updatedAt: now } });
+
+  const { receiptNumber } = await import('@/lib/receipts');
+  await payments.insertOne({
+    studentUserId: order.userId,
+    chargeId: String(charge._id),
+    amountXAF: tuitionXAF,
+    method: order.operator === 'ORANGE' ? 'Orange Money' : 'MTN MoMo',
+    receiptCode: receiptNumber(transactionId, now),
+    reference: transactionId,
+    note: order.courseName,
+    recordedBy: 'online-payment',
+    recordedByName: 'Online payment',
+    paidAt: now,
+    createdAt: now,
+  });
+
+  try {
+    const { createNotification } = await import('@/lib/learn/notifications');
+    const left = Math.max(0, amountXAF - paidXAF);
+    await createNotification({
+      userId: order.userId,
+      title: 'Payment received. You are in!',
+      body: `${order.amountXAF.toLocaleString()} XAF paid for ${programme?.title || 'your programme'} (${
+        order.tuitionPlan === 'full' ? 'full programme' : `${order.tuitionPlan} month${order.tuitionPlan === 1 ? '' : 's'}`
+      }). Classes start ${NEXT_COHORT.label}.${left ? ` ${left.toLocaleString()} XAF left on your plan.` : ''} Your receipt is ready.`,
+      href: `/dashboard/receipts/${transactionId}`,
+      kind: 'system',
+      data: { transactionId },
+    });
+  } catch (err) {
+    console.error('fulfill tuition notify failed:', err);
+  }
 }

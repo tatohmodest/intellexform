@@ -109,7 +109,7 @@ export default function ProgrammePage({ params }: { params: { id: string } }) {
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href={enrolHref(p)} className="btn btn-green !px-6">
-                Start my enrolment <ArrowRight size={16} />
+                Enrol and pay <ArrowRight size={16} />
               </Link>
               <AskAdvisorButton question={`Is the ${p.title} programme right for me?`} className="btn btn-line !px-6">
                 <Sparkles size={16} /> Is it right for me?
@@ -302,13 +302,13 @@ export default function ProgrammePage({ params }: { params: { id: string } }) {
                   </li>
                 </ul>
                 <Link href={enrolHref(p)} className="btn btn-green mt-7 w-full">
-                  Start my enrolment <ArrowRight size={17} />
+                  Enrol and pay <ArrowRight size={17} />
                 </Link>
                 <a href={askLink} target="_blank" rel="noopener noreferrer" className="btn btn-line mt-3 w-full">
                   <MessageCircle size={17} /> Ask a question
                 </a>
                 <p className="mt-5 text-[12.5px] leading-relaxed text-[#4b5563]">
-                  We confirm your cohort start date and schedule on WhatsApp before you pay.
+                  Pay in full or by the month with MTN MoMo or Orange Money. You get your receipt and student ID right away.
                 </p>
               </div>
             </aside>
@@ -335,14 +335,14 @@ export default function ProgrammePage({ params }: { params: { id: string } }) {
           <div className="relative mx-auto max-w-[560px]">
             <h2 className="text-[34px] leading-tight sm:text-[48px]">Ready to start {p.shortTitle}?</h2>
             <p className="mx-auto mt-3 max-w-[440px] text-[15.5px] leading-relaxed text-[#4b5563]">
-              Send your enrolment request and we will confirm your cohort and schedule on WhatsApp.
+              Choose to pay in full or by the month, pay with mobile money, and get your receipt and student ID on the spot.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href={askLink} target="_blank" rel="noopener noreferrer" className="btn btn-line !px-6">
                 <MessageCircle size={16} /> WhatsApp us
               </a>
               <Link href={enrolHref(p)} className="btn btn-green !px-6">
-                Start my enrolment <ArrowRight size={16} />
+                Enrol and pay <ArrowRight size={16} />
               </Link>
             </div>
           </div>

@@ -104,7 +104,7 @@ export function programmeHref(p: Pick<Program, 'id'>) {
   return `/programmes/${p.id}`;
 }
 
-/** Step-by-step enrolment for this programme; the team then confirms cohort and payment on WhatsApp. */
+/** Enrol and pay for this programme (full, by the month, or registration only). */
 export function enrolHref(p: Pick<Program, 'id'>) {
   return `/programmes/${encodeURIComponent(p.id)}/enrol`;
 }
