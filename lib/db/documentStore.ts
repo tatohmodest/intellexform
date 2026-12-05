@@ -127,6 +127,60 @@ function matches(document: Doc, filter: Filter): boolean {
   });
 }
 
+const REGEX_META = new Set(['.', '*', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '\\']);
+
+/**
+ * Reads a regex that is only literal text, optionally anchored with ^ and $ (what the app builds
+ * from escaped user input, e.g. a case-insensitive email lookup). Anything with real regex syntax
+ * returns null and is left to the JavaScript filter.
+ */
+function literalRegex(source: string): { text: string; start: boolean; end: boolean } | null {
+  let body = source;
+  const start = body.startsWith('^');
+  if (start) body = body.slice(1);
+  let end = false;
+  if (body.endsWith('$') && !body.endsWith('\\$')) {
+    end = true;
+    body = body.slice(0, -1);
+  }
+  let text = '';
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i];
+    if (ch === '\\') {
+      const next = body[i + 1];
+      if (next === undefined || /[a-zA-Z0-9]/.test(next)) return null;
+      text += next;
+      i += 1;
+    } else if (REGEX_META.has(ch)) {
+      return null;
+    } else {
+      text += ch;
+    }
+  }
+  return { text, start, end };
+}
+
+/**
+ * SQL prefilter for a $regex condition. It only narrows rows; matches() still runs the real regex,
+ * so results are the same as before, but the database no longer returns the whole collection.
+ */
+function regexSql(column: string, pattern: unknown, options: unknown, values: unknown[]): string {
+  const source = pattern instanceof RegExp ? pattern.source : typeof pattern === 'string' ? pattern : null;
+  if (source === null) return 'TRUE';
+  const flags = pattern instanceof RegExp ? pattern.flags : String(options || '');
+  if (/[msxuy]/.test(flags)) return 'TRUE';
+  const literal = literalRegex(source);
+  if (!literal || !literal.text) return 'TRUE';
+  const insensitive = flags.includes('i');
+  values.push(insensitive ? literal.text.toLowerCase() : literal.text);
+  const param = `$${values.length}::text`;
+  const asText = column.replace('#>', '#>>');
+  const text = insensitive ? `lower(${asText})` : asText;
+  if (literal.start && literal.end) return `(${text} = ${param})`;
+  if (literal.start) return `(left(${text}, char_length(${param})) = ${param})`;
+  return `(strpos(${text}, ${param}) > 0)`;
+}
+
 function compileFilterSql(filter: Filter, values: unknown[]): string {
   const isScalar = (value: unknown) =>
     value === null || value instanceof ObjectId || typeof value !== 'object';
@@ -155,7 +209,7 @@ function compileFilterSql(filter: Filter, values: unknown[]): string {
   const fieldPredicate = (field: string, condition: unknown): string => {
     const column = expression(field);
     if (condition instanceof RegExp) {
-      return 'TRUE';
+      return regexSql(column, condition, undefined, values);
     }
     if (!condition || typeof condition !== 'object' || condition instanceof Date || condition instanceof ObjectId || Array.isArray(condition)) {
       return condition === null || condition === undefined
@@ -182,7 +236,7 @@ function compileFilterSql(filter: Filter, values: unknown[]): string {
               : `((${column} IS NULL) OR NOT (${value.map((item) => equality(field, item)).join(' OR ')}))`
             : 'TRUE';
         case '$exists': return value ? `${column} IS NOT NULL` : `${column} IS NULL`;
-        case '$regex': return 'TRUE';
+        case '$regex': return regexSql(column, value, operators.$options, values);
         case '$options': return 'TRUE';
         case '$gt':
         case '$gte':
